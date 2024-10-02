@@ -7,7 +7,7 @@
         "POSTGRES_HOST": "sdr01edb01.uscc.com",
         "POSTGRES_PORT": "5480",
         "CPU_LIMIT": "1",
-        "MEM_LIMIT": "5Gi",
+        "MEM_LIMIT": "2Gi",
         "REPLICAS": "0",
         "DATABASE_NAME": "cn_db",
         "CONFIG_FILE": "/opt/api_config_files/config_file.json"
