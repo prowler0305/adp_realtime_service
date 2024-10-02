@@ -9,7 +9,8 @@
         "CPU_LIMIT": "1",
         "MEM_LIMIT": "5Gi",
         "REPLICAS": "0",
-        "DATABASE_NAME": "cn_db"
+        "DATABASE_NAME": "cn_db",
+        "CONFIG_FILE": "/opt/api_config_files/config_file.json"
       },
       "patchFile": "env_kustomize.patch",
       "dev": {

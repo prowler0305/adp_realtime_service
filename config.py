@@ -9,6 +9,7 @@ class BaseConfig:
     THREADED = True
     PREFERRED_URL_SCHEME = "https"
     USE_RELOADER = False
+    CONFIG_FILE = os.environ.get("config_file")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_DATABASE_URI = 'postgresql://{}:{}@{}:{}/{}'.format(os.environ.get('db_user'),
                                                                    os.environ.get('db_pass'),

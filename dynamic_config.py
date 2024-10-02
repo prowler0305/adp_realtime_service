@@ -41,31 +41,31 @@ class DynamicConfig(object):
         """
         config_map_resp = namedtuple("DynamicConfigMap", ['return_code', 'config_map_dict'])
         try:
-            file_modified_tuple = cls.file_modified(platform_app.config.get('ADP_PLATFORM_CONFIG_FILE'),
+            file_modified_tuple = cls.file_modified(platform_app.config.get('CONFIG_FILE'),
                                                     cls._cached_file_stamp)
         except TypeError:
             err_msg = " Internal Server problem. Settings variable 'ADP_PLATFORM_CONFIG_FILE' is not set. " \
-                      "Check if environment variable 'adp_platform_config_file' is defined correctly." \
+                      "Check if environment variable 'config_file' is defined correctly." \
                       "{}".format(cls._contact_team_msg)
             platform_app.logger.exception(f"{cls._general_error_log_msg}{err_msg}")
             cls.config_map_tuple = config_map_resp(return_code=False, config_map_dict=dict())
             return
         except FileNotFoundError:
-            err_msg = "Internal Server problem. KPI Platform Config file is not found. {}".format(cls._contact_team_msg)
+            err_msg = "Internal Server problem. Config file is not found. {}".format(cls._contact_team_msg)
             platform_app.logger.exception(f"{cls._general_error_log_msg}{err_msg}")
             cls.config_map_tuple = config_map_resp(return_code=False, config_map_dict=dict())
             return
 
         if file_modified_tuple.modified_rc:
             cls._cached_file_stamp = file_modified_tuple.current_timestamp
-            with open(platform_app.config.get("KPI_PLATFORM_CONFIG_FILE")) as kpi_plat_config_fh:
+            with open(platform_app.config.get("CONFIG_FILE")) as config_fh:
                 try:
-                    cls._config_file_map_dict = json.load(kpi_plat_config_fh)
+                    cls._config_file_map_dict = json.load(config_fh)
                 except JSONDecodeError:
                     platform_app.logger.exception(
-                        f"Contents of file '{platform_app.config.get('KPI_PLATFORM_CONFIG_FILE')}' is not valid JSON")
+                        f"Contents of file '{platform_app.config.get('CONFIG_FILE')}' is not valid JSON")
                     cls.config_map_tuple = config_map_resp(return_code=False, config_map_dict=dict())
-                    raise InvalidJsonFormat(error_data="kpi_platform_config_file")
+                    raise InvalidJsonFormat(error_data="config_file")
 
         if strtobool(cls._config_file_map_dict.get("config_debug", "False")):
             platform_app.logger.info(json.dumps(cls._config_file_map_dict, indent=2))

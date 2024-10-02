@@ -9,6 +9,10 @@
     value: ${POSTGRES_PORT}
   - name: db_name
     value: ${DATABASE_NAME}
+  - name: config_file
+    value: ${CONFIG_FILE}
+  - name: gunicorn_processes
+    value: ${GUNICORN_PROCESSES}
 
 - op: add
   path: /objects/0/spec/template/spec/containers/0/envFrom
@@ -42,3 +46,17 @@
       data. (Database must already exist)
     name: DATABASE_NAME
     required: true
+- op: add
+  path: /parameters/-
+  value:
+    description: Configuration file used by the app that controls many different settings used by the code internally.
+    displayName: CONFIG_FILE
+    name: CONFIG_FILE
+- op: add
+  path: /parameters/-
+  value:
+    description: The number of GUNICORN workers
+    displayName: GUNICORN_PROCESSES
+    name: GUNICORN_PROCESSES
+    required: true
+    value: "2"
