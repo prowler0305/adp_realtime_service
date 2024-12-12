@@ -3,9 +3,8 @@ APScheduler
 cx-Oracle
 Flask
 Flask-Cors
-Flask-Migrate
+Flask-Mail
 Flask-RESTful
-Flask-Script
 Flask-SQLAlchemy
 Flask-WTF
 gunicorn

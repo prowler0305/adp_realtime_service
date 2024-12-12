@@ -7,15 +7,15 @@
 --trusted-host artifactory.uscc.com
 
 alembic==1.14.0
-    # via
-    #   -r requirements.in
-    #   flask-migrate
+    # via -r requirements.in
 aniso8601==9.0.1
     # via flask-restful
 apscheduler==3.11.0
     # via -r requirements.in
 blinker==1.9.0
-    # via flask
+    # via
+    #   flask
+    #   flask-mail
 build==1.2.2.post1
     # via pip-tools
 certifi==2024.8.30
@@ -34,23 +34,18 @@ flask==3.1.0
     # via
     #   -r requirements.in
     #   flask-cors
-    #   flask-migrate
+    #   flask-mail
     #   flask-restful
-    #   flask-script
     #   flask-sqlalchemy
     #   flask-wtf
 flask-cors==5.0.0
     # via -r requirements.in
-flask-migrate==4.0.7
+flask-mail==0.10.0
     # via -r requirements.in
 flask-restful==0.3.10
     # via -r requirements.in
-flask-script==2.0.6
-    # via -r requirements.in
 flask-sqlalchemy==3.1.1
-    # via
-    #   -r requirements.in
-    #   flask-migrate
+    # via -r requirements.in
 flask-wtf==1.2.2
     # via -r requirements.in
 greenlet==3.1.1
