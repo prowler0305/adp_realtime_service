@@ -9,13 +9,20 @@ class BaseConfig:
     THREADED = True
     PREFERRED_URL_SCHEME = "https"
     USE_RELOADER = False
+    EMAIL_SERVICE_ENABLED = False
+    MAIL_SERVER = "Corpmta.uscc.com"
+    MAIL_PORT = 25
+    MAIL_DEBUG = False
+    EXECUTION_KEY_LENGTH = int(os.environ.get("execution_key_length", "15")) if int(os.environ.get("execution_key_length", "15")) <= 15 else 15
+    MAIL_DEFAULT_SENDER = 'ADP_Realtime_Service@noreply.com'
     CONFIG_FILE = os.environ.get("config_file")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_DATABASE_URI = 'postgresql://{}:{}@{}:{}/{}'.format(os.environ.get('db_user'),
-                                                                   os.environ.get('db_pass'),
-                                                                   os.environ.get('db_host'),
-                                                                   os.environ.get('db_port'),
-                                                                   os.environ.get('db_name'))
+    DB_HOST = os.environ.get("db_host", "KPISDEV.USCC.COM")
+    DB_PORT = os.environ.get("db_port", "1521")
+    SERVICE_NAME = os.environ.get("service_name", "KPISDEV_APP")
+    DB_USER = os.environ.get('db_user')
+    DB_PASS = os.environ.get('db_pass')
+    SQLALCHEMY_DATABASE_URI = f"oracle+cx_oracle://{DB_USER}:{DB_PASS}@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST={DB_HOST})(PORT={DB_PORT}))(CONNECT_DATA=(SERVICE_NAME={SERVICE_NAME})))/?encoding=UTF-8&nencoding=UTF-8"
 
 
 class LocalConfig(BaseConfig):
@@ -25,33 +32,39 @@ class LocalConfig(BaseConfig):
     PREFERRED_URL_SCHEME = "http"
     SQLALCHEMY_ECHO = False
     USE_RELOADER = True
+    CONFIG_SERVICE_URL = f"http://{os.environ.get('config_service_url', 'localhost:5001')}/api/v1"
 
 
 class DevelopmentConfig(BaseConfig):
     DEBUG = True
     PORT = int(os.environ.get("PORT", 8080))
     HOST = os.environ.get("HOST", "0.0.0.0")
+    CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'adp-config-service.sa1036-dev.svc.cluster.local:8080')}/api/v1"
 
 
 class QaConfig(BaseConfig):
     DEBUG = True
     PORT = int(os.environ.get("PORT", 8080))
     HOST = os.environ.get("HOST", "0.0.0.0")
+    CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'adp-config-service.sa1036-qa.svc.cluster.local:8080')}/api/v1"
 
 
 class UatConfig(BaseConfig):
     DEBUG = strtobool(os.environ.get("DEBUG", "True"))
     PORT = int(os.environ.get('PORT', 8080))
     HOST = os.environ.get('HOST') or '0.0.0.0'
+    CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'adp-config-service.sa1036-uat.svc.cluster.local:8080')}/api/v1"
 
 
 class StgConfig(BaseConfig):
     DEBUG = False
     PORT = int(os.environ.get("PORT", 8080))
     HOST = os.environ.get("HOST", "0.0.0.0")
+    CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'adp-config-service.sa1036-stg.svc.cluster.local:8080')}/api/v1"
 
 
 class ProductionConfig(BaseConfig):
     DEBUG = False
     PORT = int(os.environ.get("PORT", 8080))
     HOST = os.environ.get("HOST", "0.0.0.0")
+    CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'adp-config-service.sa1036-prod.svc.cluster.local:8080')}/api/v1"

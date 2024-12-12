@@ -8,13 +8,24 @@ from collections import namedtuple
 
 from adp_realtime_api.exceptions import InvalidJsonFormat
 
+dir_path = os.path.dirname(os.path.realpath(__file__))
+
 
 class DynamicConfig(object):
     _cached_file_stamp = 0.0
     _config_file_map_dict = dict()
     _general_error_log_msg = f"Exception occurred in the DynamicConfig() class. See below exception for details."
     _contact_team_msg = "Please submit issue to SA3 Core Automation Team"
+    _config_file_path = None
     config_map_tuple = None
+
+    @classmethod
+    def get_logging_detail_level(cls):
+        return int(cls.config_map_tuple.config_map_dict.get("logging_detail_level"))
+
+    @classmethod
+    def get_platform_maintainers(cls):
+        return cls.config_map_tuple.config_map_dict.get("platform_maintainers")
 
     @classmethod
     def get_config_mapping(cls) -> namedtuple:
@@ -41,10 +52,16 @@ class DynamicConfig(object):
         """
         config_map_resp = namedtuple("DynamicConfigMap", ['return_code', 'config_map_dict'])
         try:
-            file_modified_tuple = cls.file_modified(platform_app.config.get('CONFIG_FILE'),
-                                                    cls._cached_file_stamp)
+            if cls._config_file_path is None:  # Is this the first time we are trying to set this up?
+                # Yes it is so lets see if the config class attribute is set
+                cls._config_file_path = platform_app.config.get("CONFIG_FILE")
+                if cls._config_file_path is None:  # Config class attribute is not set, so lets use the default config
+                    cls._config_file_path = os.path.join(dir_path, "app_config.json")
+                    platform_app.logger.warning(f"Settings variable 'CONFIG_FILE' is not set. Attempt to use default config file at location {cls._config_file_path}")
+            # Lets check if the configuration file has changed.
+            file_modified_tuple = cls.file_modified(platform_app.config.get('CONFIG_FILE'), cls._cached_file_stamp)
         except TypeError:
-            err_msg = " Internal Server problem. Settings variable 'ADP_PLATFORM_CONFIG_FILE' is not set. " \
+            err_msg = " Internal Server problem. Settings variable 'CONFIG_FILE' is not set. " \
                       "Check if environment variable 'config_file' is defined correctly." \
                       "{}".format(cls._contact_team_msg)
             platform_app.logger.exception(f"{cls._general_error_log_msg}{err_msg}")
