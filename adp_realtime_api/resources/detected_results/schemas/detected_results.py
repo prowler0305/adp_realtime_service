@@ -1,5 +1,7 @@
 from marshmallow import fields, Schema, INCLUDE, EXCLUDE
+from marshmallow.validate import OneOf
 
+from adp_realtime_api.constants import TIME_AGG_CHOICES
 from adp_realtime_api.resources.base_schemas import PaginationSchema
 from adp_realtime_api.resources.parent_results_schema import ResultsBaseSchema
 
@@ -14,6 +16,12 @@ class DetectedResultsSchema(ResultsBaseSchema):
     published_flag = fields.Boolean(dump_only=True)
     #realtime_transition_date = fields.DateTime(dump_only=True)
     anomalies_only = fields.Boolean(load_only=True)
+
+
+class RealtimeResultPostSchema(Schema):
+    detection_id = fields.Integer(required=True, load_only=True)
+    time_aggregation = fields.Str(required=True, load_only=True,
+                                  validate=OneOf(choices=TIME_AGG_CHOICES))
 
 
 class DetectedResultsPaginationSchema(PaginationSchema):

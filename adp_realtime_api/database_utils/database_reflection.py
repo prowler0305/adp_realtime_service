@@ -6,21 +6,23 @@ from adp_realtime_api import db
 Base = declarative_base()
 Base.metadata.reflect(db.engine)
 
-table_args_dict = dict(schema="adp_beta", autoload=True, autoload_with=db.engine)
+table_args_dict = dict(autoload_with=db.engine)
 
 
-class AdpDetectedResults(Base):
+class DetectedResults(Base):
     """
     Reflects the table that holds the Baseline data.
     """
-    __tablename__ = "adp_detected_results"
+    __tablename__ = "detected_results"
     __table_args__ = table_args_dict
     __table__ = Table(__tablename__, Base.metadata, **__table_args__)
-    __mapper_args__ = {
-        "primary_key": [
-            __table__.c.detection_id,
-            __table__.c.detection_group,
-            __table__.c.date_time_utc,
-            __table__.c.date_time
-        ]
-    }
+
+
+class BaselineResults(Base):
+    """
+    Reflects the table that holds the Baseline data.
+    """
+    __tablename__ = "baseline_results"
+    __table_args__ = table_args_dict
+    __table__ = Table(__tablename__, Base.metadata, **__table_args__)
+

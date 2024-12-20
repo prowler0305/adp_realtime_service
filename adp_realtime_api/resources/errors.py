@@ -21,6 +21,10 @@ class InternalServerError(HTTPException):
     pass
 
 
+class MissingConfigurationError(HTTPException):
+    pass
+
+
 errors = {
     "InternalServerError": {
         "message": "An internal error has occurred.",
@@ -37,6 +41,10 @@ errors = {
     "MultipleEntriesExist": {
         "message": "Multiple entries already exist for given create entry info.",
         "status": 500
+    },
+    "MissingConfigurationError": {
+        "message": "The detection definition indicated is missing configuration data.",
+        "status": 520
     }
 }
 

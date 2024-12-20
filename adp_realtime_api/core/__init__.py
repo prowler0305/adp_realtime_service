@@ -1,0 +1,5 @@
+log_prefix_attributes = "%(asctime)s: %(levelname)s %(module)s:%(funcName)s:%(lineno)d| "
+message_attribute = "| %(message)s"
+id_time_agg_attributes = "DET_ID=%(detection_id)s:TIME_AGG=%(time_aggregation)s"
+ID_TIME_AGG_FORMATTER = f"{log_prefix_attributes}{id_time_agg_attributes}{message_attribute}"
+ID_TIME_AGG_EXEC_FORMATTER = f"{log_prefix_attributes}{id_time_agg_attributes}:EXEC_ID=%(execution_key)s{message_attribute}"

@@ -4,11 +4,9 @@
   - name: app_env
     value: ${APP_ENV}
   - name: db_host
-    value: ${POSTGRES_HOST}
+    value: ${DB_HOST}
   - name: db_port
-    value: ${POSTGRES_PORT}
-  - name: db_name
-    value: ${DATABASE_NAME}
+    value: ${DB_PORT}
   - name: config_file
     value: ${CONFIG_FILE}
   - name: gunicorn_processes
@@ -21,6 +19,20 @@
       name: adp-db-secrets
 
 - op: add
+  path: /objects/0/spec/template/spec/containers/0/volumeMounts
+  value:
+    - mountPath: /opt/config_files
+      name: ${APP_NAME}-config-files
+      readOnly: true
+
+- op: add
+  path: /objects/0/spec/template/spec/volumes
+  value:
+    - configMap:
+        name: realtime-service-config
+      name: ${APP_NAME}-config-files
+
+- op: add
   path: /parameters/-
   value:
     description: Flask application environment configuration settings. (i.e. config.QaConfig)
@@ -29,22 +41,14 @@
 - op: add
   path: /parameters/-
   value:
-    description: Host or URL name of the POSTGRES service instance the database is
-      located on.
-    name: POSTGRES_HOST
+    description: Host or URL name of the instance the database is located on.
+    name: DB_HOST
     required: true
 - op: add
   path: /parameters/-
   value:
     description: Port number of the above specified HOST.
-    name: POSTGRES_PORT
-    required: true
-- op: add
-  path: /parameters/-
-  value:
-    description: Name of the database this deployment should use for internal
-      data. (Database must already exist)
-    name: DATABASE_NAME
+    name: DB_PORT
     required: true
 - op: add
   path: /parameters/-
