@@ -141,4 +141,7 @@ class AdpDetectedResults(Resource):
         process_data = ProcessData(detection_def_comp=self.det_def, connection_def_comp=self.conn_def,
                                    extra_log_attributes=self.extra_log_attributes, execution_key=self.execution_key)
         # Wrap in True/False check and return appropriate response object and log if necessary
-        process_data.run_realtime()
+        process_data_results=process_data.run_realtime()
+        if not process_data_results:
+            return False
+        return jsonify(RealtimeResultPostSchema().dump(process_data_results))

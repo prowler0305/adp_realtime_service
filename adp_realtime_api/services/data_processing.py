@@ -9,8 +9,10 @@ from adp_realtime_api.core.methodology_handlers.fixed_handler import FixedServic
 from adp_realtime_api.core.methodology_handlers.fixed_via_api_handler import FixedViaApiService
 from adp_realtime_api.core.methodology_handlers.internal_handler import InternalService
 from adp_realtime_api.core.methodology_handlers.internal_via_api_handler import InternalViaApiService
+from adp_realtime_api.core.methodology_handlers.prophet_handler import ProphetService
 from adp_realtime_api.services.api_service import ApiServices
 from adp_realtime_api.services.email import EmailServices
+from dynamic_config import DynamicConfig
 
 logger = logging.getLogger(__name__)
 logger.setLevel(realtime_service_app.logger.level)
@@ -49,6 +51,8 @@ methodology_factory.register_builder("internal", InternalService())
 methodology_factory.register_builder("fixed", FixedService())
 methodology_factory.register_builder("internal_via_api", (InternalViaApiService()))
 methodology_factory.register_builder("fixed_via_api", (FixedViaApiService()))
+methodology_factory.register_builder("prophet", (ProphetService()))
+
 
 
 class ProcessData(object):
@@ -76,16 +80,18 @@ class ProcessData(object):
                 update_dict = dict(detection_id=self._det_def.detection_id, internal_only=True,
                                    realtime_time_agg_json=dict(time_agg=self._det_def.time_aggregation,
                                                                time_agg_details_to_update=dict(
-                                                                   T_LAST_RUN_UTC=handler_interface.database_comp.results_obj.filtered_last_run_utc_str_format,
+                                                                   T_LAST_RUN_UTC=handler_interface.database_comp.detected_results_obj.filtered_last_run_utc_str_format,
                                                                    PROCESS_DURATION=handler_interface.process_duration,
-                                                                   ROWS_INSERTED=handler_interface.database_comp.results_obj.filtered_shape[0])
+                                                                   ROWS_INSERTED=handler_interface.database_comp.detected_results_obj.filtered_row_count)
                                                                ))
                 update_resp_nt = self.api_service.update_definition_data(
                     url=f"{realtime_service_app.config.get('CONFIG_SERVICE_URL')}/detection",
                     update_payload=update_dict)
                 if not update_resp_nt.return_code:
                     return False
-                return True
+                if DynamicConfig.get_logging_detail_level() >=3:
+                    logger.info(f"Processing completed with the following details: {update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')}", extra=self.extra_log_attributes)
+                return update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')
         else:
             logger.info(f"Incorrect/Invalid handler type `{self._det_def.realtime_methodology_detail_obj.handler_type}` "
                         f"specified for Methodology ID: {self._det_def.realtime_methodology_detail_obj.methodology_id} "
