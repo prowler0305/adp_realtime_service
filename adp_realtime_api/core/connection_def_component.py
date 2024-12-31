@@ -9,6 +9,7 @@ from flask import current_app as realtime_service_app
 
 from adp_realtime_api.exceptions import WriteAttributeError
 from adp_realtime_api.services.api_service import ApiServices
+from dynamic_config import DynamicConfig
 
 
 class ConnectionDefinitionUtility(object):
@@ -211,6 +212,7 @@ class ConnectionDefinitionUtility(object):
 
     @property
     def connection_string(self) -> Optional[str]:
+
         if self.populated_connect_string is not None:
             return self.populated_connect_string.format(os.getenv(self.user_env))
         return None
@@ -247,6 +249,8 @@ class ConnectionDefinitionUtility(object):
         Logs all definition data related to this ID to the console for debugging purposes
         :return: N/A.
         """
+        if DynamicConfig.get_logging_detail_level() >= 6:
+            realtime_service_app.logger.info(f'Environment variables: {json.dumps(dict(os.environ),indent=2)}')
         realtime_service_app.logger.info(json.dumps(dict(self.connection_def_data), indent=2))
         if self.connection_type_data is not None:
             realtime_service_app.logger.info(json.dumps(dict(self.connection_type_data), indent=2))
