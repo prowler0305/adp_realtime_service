@@ -2,7 +2,7 @@ import multiprocessing
 import os
 
 workers = int(os.environ.get("gunicorn_processes"))
-bind = os.environ.get('gunicorn_bind', "0.0.0.0:8080")
+bind = os.environ.get('gunicorn_bind', "0.0.0.0:5001")
 forwarded_allow_ips = "*"
 accesslog = "-"
 errorlog = "-"

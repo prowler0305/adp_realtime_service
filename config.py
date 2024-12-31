@@ -27,12 +27,12 @@ class BaseConfig:
 
 class LocalConfig(BaseConfig):
     DEBUG = strtobool(os.environ.get("DEBUG", "True"))
-    PORT = int(os.environ.get("PORT", 5000))
+    PORT = int(os.environ.get("PORT", 5002))
     HOST = os.environ.get("HOST") or "localhost"
     PREFERRED_URL_SCHEME = "http"
     SQLALCHEMY_ECHO = False
     USE_RELOADER = True
-    CONFIG_SERVICE_URL = f"http://{os.environ.get('config_service_url', 'localhost:5001')}/api/v1"
+    CONFIG_SERVICE_URL = f"http://{os.environ.get('config_service_url', 'localhost:5000')}/api/v1"
 
 
 class DevelopmentConfig(BaseConfig):
