@@ -63,14 +63,14 @@ class KafkaPublisherUtility(object):
             return extra_log_attributes
         return dict(detection_id=self._detection.detection_id, time_aggregation=self._detection.time_aggregation)
 
-    def publish(self):
+    def publish(self, data_to_publish):
         """
         Code to publish content to kafka instance
         :return:
         """
         pass
 
-    def update_publish_flag(self):
+    def update_publish_flag(self) -> bool:
         """
         Detected Results table needs to be updated and have published flag set to true for all records successfully published to Kafka
         :return:

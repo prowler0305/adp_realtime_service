@@ -2,7 +2,6 @@ import json
 import logging
 import os
 from collections import namedtuple
-from types import MappingProxyType
 from typing import Union, Optional
 
 import polars as pl
@@ -18,11 +17,10 @@ from adp_realtime_api.core.detection_def_component import DetectionDefinitionUti
 from adp_realtime_api.core.kafka_publisher import KafkaPublisherUtility
 from adp_realtime_api.core.results import ResultsPolars
 from adp_realtime_api.database_utils.database_reflection import BaselineResults
-from adp_realtime_api.exceptions import WriteAttributeError
-from adp_realtime_api.services.api_service import ApiServices
 
 from adp_realtime_api.database_utils.database_reflection import DetectedResults
 from dynamic_config import DynamicConfig
+
 # from uscc_measurement_capture.factory.measurement import services
 # import polars as pl
 
@@ -57,13 +55,14 @@ def set_scoped_session(connection_string: str, connection_args: dict = None):
     if os.environ.get("app_env") == "config.LocalConfig" and connection_args is not None:
         connection_args.pop("ca_cert")
     if DynamicConfig.get_logging_detail_level() >= 6:
-        realtime_service_app.logger.info(f"create_engine_dict:= {json.dumps(create_engine_dict,indent=2)}")
+        realtime_service_app.logger.info(f"create_engine_dict:= {json.dumps(create_engine_dict, indent=2)}")
     db_engine = create_engine(**create_engine_dict)
     g.scoped_session = scoped_session(sessionmaker(bind=db_engine))
 
 
 class DatabaseUtility(object):
-    def __init__(self, detection: DetectionDefinitionUtility, connection: ConnectionDefinitionUtility, extra_log_attributes: dict = None):
+    def __init__(self, detection: DetectionDefinitionUtility, connection: ConnectionDefinitionUtility,
+                 extra_log_attributes: dict = None):
         self._detection: DetectionDefinitionUtility = detection
         self._connection: ConnectionDefinitionUtility = connection
         self._error_flag: bool = False
@@ -154,14 +153,14 @@ class DatabaseUtility(object):
             self.publish_to_kafka(writable_data)
         return b_write_success
 
-    def publish_to_kafka(self,writable_data:list) -> bool:
+    def publish_to_kafka(self, writable_data: list) -> bool:
         """
         Stub method to be populated in later phase
         :param writable_data:
         :return:
         """
         kafka_util = KafkaPublisherUtility(self.det_def, self.conn_def, self.extra_log_attributes)
-        return kafka_util.publish()
+        return kafka_util.publish(writable_data)
 
     def __set_formatter(self, extra_log_attributes: dict) -> dict:
         """
@@ -191,7 +190,8 @@ class DatabaseUtility(object):
                 DetectedResults.detection_group).all())
 
         except DatabaseError:
-            logger.exception(msg=f"Error retrieval max dates for all existing DetectedResults failed.", extra=self.extra_log_attributes)
+            logger.exception(msg=f"Error retrieval max dates for all existing DetectedResults failed.",
+                             extra=self.extra_log_attributes)
         return None
 
     def retrieve_related_bl_results(self) -> bool:
@@ -199,28 +199,35 @@ class DatabaseUtility(object):
         Retrieve and populate the _related_baseline_results_obj attribute
         :return: Bool indicating if method successful
         """
-        bl_results=[]
+        bl_results = []
         try:
-            bl_results = db.session.query(BaselineResults).filter(BaselineResults.detection_id == self.det_def.detection_id,
-                                                                  BaselineResults.time_aggregation == self.det_def.time_aggregation,
-                                                                  BaselineResults.date_time_utc >= self.results_obj.min_val('date_time_utc'),
-                                                                  BaselineResults.date_time_utc <= self.results_obj.max_val('date_time_utc')).order_by(
-                                                            BaselineResults.detection_group,BaselineResults.date_time_utc).all()
+            bl_results = db.session.query(BaselineResults).filter(
+                BaselineResults.detection_id == self.det_def.detection_id,
+                BaselineResults.time_aggregation == self.det_def.time_aggregation,
+                BaselineResults.date_time_utc >= self.results_obj.min_val('date_time_utc'),
+                BaselineResults.date_time_utc <= self.results_obj.max_val('date_time_utc')).order_by(
+                BaselineResults.detection_group, BaselineResults.date_time_utc).all()
         except (OperationalError, DBAPIError, IntegrityError, TypeError, DatabaseError):
             logger.exception(msg="", extra=self.extra_log_attributes)
             return False
-        if len(bl_results)>0:
+        if len(bl_results) > 0:
             if DynamicConfig.get_logging_detail_level() >= 5:
                 logger.info(f"Vars of record 0:", extra=self.extra_log_attributes)
-                logger.info(f"Baseline_data available for data between {self.results_obj.min_val('date_time_utc')} and {self.results_obj.max_val('date_time_utc')} contained {len(bl_results)} records.", extra=self.extra_log_attributes)
-                for k,v in vars(bl_results[0]).items():
+                logger.info(
+                    f"Baseline_data available for data between {self.results_obj.min_val('date_time_utc')} and {self.results_obj.max_val('date_time_utc')} contained {len(bl_results)} records.",
+                    extra=self.extra_log_attributes)
+                for k, v in vars(bl_results[0]).items():
                     logger.info(f"\t{k}:{v}", extra=self.extra_log_attributes)
 
             self._related_baseline_results_obj = ResultsPolars(extra_log_attributes=self.extra_log_attributes)
-            self._related_baseline_results_obj.original_source_data = pl.DataFrame([vars(row) for row in bl_results]).rename(lambda column_name: column_name.lower()).drop(["_sa_instance_state"])
+            self._related_baseline_results_obj.original_source_data = pl.DataFrame(
+                [vars(row) for row in bl_results]).rename(lambda column_name: column_name.lower()).drop(
+                ["_sa_instance_state"])
             return True
         if DynamicConfig.get_logging_detail_level() >= 5:
-                logger.info(f"No baseline_data available for data between {self.results_obj.min_val('date_time_utc')} and {self.results_obj.max_val('date_time_utc')}", extra=self.extra_log_attributes)
+            logger.info(
+                f"No baseline_data available for data between {self.results_obj.min_val('date_time_utc')} and {self.results_obj.max_val('date_time_utc')}",
+                extra=self.extra_log_attributes)
 
         return False
 
@@ -230,14 +237,16 @@ class DatabaseUtility(object):
         :return:
         """
         if self.related_baseline_results_obj.row_count is None or self.related_baseline_results_obj.row_count == 0:
-            logger.error(msg="No baseline results available. You may need to wait for new baseline results to be generated", extra=self.extra_log_attributes)
+            logger.error(
+                msg="No baseline results available. You may need to wait for new baseline results to be generated",
+                extra=self.extra_log_attributes)
             return False
         if DynamicConfig.get_logging_detail_level() >= 5:
-                logger.info(f"Columns in rt: {self.results_df.columns}", extra=self.extra_log_attributes)
-                logger.info(f"Columns in bl: {self.related_bl_df.columns}", extra=self.extra_log_attributes)
+            logger.info(f"Columns in rt: {self.results_df.columns}", extra=self.extra_log_attributes)
+            logger.info(f"Columns in bl: {self.related_bl_df.columns}", extra=self.extra_log_attributes)
         ctx = pl.SQLContext().register_many({"rt": self.results_df, "bl": self.related_bl_df})
 
-        sql_join_statement="""
+        sql_join_statement = """
         SELECT rt.time_aggregation
               ,rt.date_time_utc
               ,rt.detection_id
@@ -271,17 +280,24 @@ class DatabaseUtility(object):
         ORDER BY rt.detection_group
             ,rt.date_time_utc
         """
-        detected_results = ctx.execute(sql_join_statement,eager=True)
-        if detected_results.shape[0]>0:
+        detected_results = ctx.execute(sql_join_statement, eager=True)
+        if detected_results.shape[0] > 0:
             self._detected_results_obj = ResultsPolars(extra_log_attributes=self.extra_log_attributes)
             self._detected_results_obj.original_source_data = detected_results
             return True
         if DynamicConfig.get_logging_detail_level() >= 3:
-            logger.info(msg=f"The join of realtime results having {self.results_obj.row_count} records and baseline results having {self.related_baseline_results_obj.row_count} records returned no records.", extra=self.extra_log_attributes)
+            logger.info(
+                msg=f"The join of realtime results having {self.results_obj.row_count} records and baseline results having {self.related_baseline_results_obj.row_count} records returned no records.",
+                extra=self.extra_log_attributes)
         if DynamicConfig.get_logging_detail_level() >= 5:
-            logger.info(msg=f"The join of realtime results having {self.results_df.group_by('detection_group').count()} and baseline results having {self.related_bl_df.group_by('detection_group').count()} records returned no records.", extra=self.extra_log_attributes)
+            logger.info(
+                msg=f"The join of realtime results having {self.results_df.group_by('detection_group').count()} and baseline results having {self.related_bl_df.group_by('detection_group').count()} records returned no records.",
+                extra=self.extra_log_attributes)
         if DynamicConfig.get_logging_detail_level() >= 7:
-            logger.info(msg=f"First 5 rows of results: \n {self.results_df.head(5)}\nFirst 5 rows of baseline: \n {self.related_bl_df.head(5)})", extra=self.extra_log_attributes)
-            logger.info(msg=f"Structure and tail of detected_results: \n {detected_results}", extra=self.extra_log_attributes)
+            logger.info(
+                msg=f"First 5 rows of results: \n {self.results_df.head(5)}\nFirst 5 rows of baseline: \n {self.related_bl_df.head(5)})",
+                extra=self.extra_log_attributes)
+            logger.info(msg=f"Structure and tail of detected_results: \n {detected_results}",
+                        extra=self.extra_log_attributes)
 
         return False
