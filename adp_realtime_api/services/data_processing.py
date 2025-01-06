@@ -51,7 +51,7 @@ methodology_factory.register_builder("internal", InternalService())
 methodology_factory.register_builder("fixed", FixedService())
 methodology_factory.register_builder("internal_via_api", (InternalViaApiService()))
 methodology_factory.register_builder("fixed_via_api", (FixedViaApiService()))
-methodology_factory.register_builder("prophet", (ProphetService()))
+
 
 
 
@@ -91,7 +91,9 @@ class ProcessData(object):
                     return False
                 if DynamicConfig.get_logging_detail_level() >=3:
                     logger.info(f"Processing completed with the following details: {update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')}", extra=self.extra_log_attributes)
-                return update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')
+                return_payload = update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')
+                return_payload['time_aggregation'] = self._det_def.time_aggregation
+                return return_payload
         else:
             logger.info(f"Incorrect/Invalid handler type `{self._det_def.realtime_methodology_detail_obj.handler_type}` "
                         f"specified for Methodology ID: {self._det_def.realtime_methodology_detail_obj.methodology_id} "
