@@ -1,7 +1,7 @@
 import logging
 from collections import namedtuple
 from datetime import datetime
-from typing import Union, Optional, Any, TYPE_CHECKING
+from typing import Union, Optional, Any
 from flask import current_app as realtime_service_app
 import polars
 from polars.dataframe import frame
@@ -11,7 +11,7 @@ from adp_realtime_api.constants import DATETIME_FORMAT
 from adp_realtime_api.core import ID_TIME_AGG_FORMATTER, ID_TIME_AGG_EXEC_FORMATTER
 from adp_realtime_api.database_utils.database_reflection import BaselineResults, DetectedResults
 from dynamic_config import DynamicConfig
-from sqlalchemy.exc import DatabaseError, OperationalError, DBAPIError, TimeoutError, IntegrityError
+from sqlalchemy.exc import DatabaseError, OperationalError, DBAPIError, TimeoutError
 
 logger = logging.getLogger(__name__)
 logger.setLevel(realtime_service_app.logger.level)
@@ -186,7 +186,7 @@ class ResultsPolars(ResultsBase):
         self.original_source_data = self.original_source_data.with_columns(list_o_nullables)
         return AddedColumnResult(return_code=True, essential_columns_list=None)
 
-    def clean_up_expired(self) -> bool:
+    def clean_up_expired_baseline(self) -> bool:
         """
         Determines and removes any already existing matching Baseline Results for a Detection Group created previously
         to replace with the current result set created.
