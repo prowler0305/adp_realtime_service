@@ -1,18 +1,14 @@
 import inspect
 import logging
 import time
-from types import MappingProxyType
+
 from typing import Optional
 
 from flask import current_app as baseline_service_app
-from sqlalchemy.exc import OperationalError, DBAPIError, IntegrityError, DatabaseError
-import polars as pl
-from adp_realtime_api import db
 from adp_realtime_api.core import ID_TIME_AGG_EXEC_FORMATTER, ID_TIME_AGG_FORMATTER
 from adp_realtime_api.core.connection_def_component import ConnectionDefinitionUtility
 from adp_realtime_api.core.detection_def_component import DetectionDefinitionUtility
 from adp_realtime_api.core.methodology_handlers.handler_abstract import MethodHandlerAbstract
-from adp_realtime_api.database_utils.database_reflection import DetectedResults, BaselineResults
 from adp_realtime_api.services.database import DatabaseUtility
 from adp_realtime_api.services.email import EmailServices
 from dynamic_config import DynamicConfig
@@ -178,7 +174,7 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-        cleaned_up = self.database_comp.detected_results_obj.clean_up_expired()
+        cleaned_up = self.database_comp.detected_results_obj.clean_up_expired_baseline()
         if not cleaned_up:
             email_subject = f"Error Baseline Service | Failed to cleanup expired Baseline results for Detection ID: {self.det_def.detection_id}"
             to_address = DynamicConfig.get_platform_maintainers()

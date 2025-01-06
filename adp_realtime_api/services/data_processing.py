@@ -9,7 +9,6 @@ from adp_realtime_api.core.methodology_handlers.fixed_handler import FixedServic
 from adp_realtime_api.core.methodology_handlers.fixed_via_api_handler import FixedViaApiService
 from adp_realtime_api.core.methodology_handlers.internal_handler import InternalService
 from adp_realtime_api.core.methodology_handlers.internal_via_api_handler import InternalViaApiService
-from adp_realtime_api.core.methodology_handlers.prophet_handler import ProphetService
 from adp_realtime_api.services.api_service import ApiServices
 from adp_realtime_api.services.email import EmailServices
 from dynamic_config import DynamicConfig
