@@ -34,6 +34,6 @@ Content-Type: application/json
 Accept: application/json
 
 {
-  "detection_id": 7,
-  "time_aggregation": "QH"
+  "detection_id": 42,
+  "time_aggregation": "5M"
 }
