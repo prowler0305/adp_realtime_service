@@ -10,7 +10,7 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: sa920-dev
+              kubernetes.io/metadata.name: sa1048-dev
           podSelector:
             matchLabels:
               app: airflow-scheduler

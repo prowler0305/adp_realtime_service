@@ -9,7 +9,7 @@
         "CPU_LIMIT": "1",
         "MEM_LIMIT": "2Gi",
         "REPLICAS": "0",
-        "CONFIG_FILE": "/opt/api_config_files/config_file.json"
+        "CONFIG_FILE": "/opt/config_files/config_file.json"
       },
       "patchFile": "env_kustomize.patch",
       "dev": {

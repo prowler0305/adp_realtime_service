@@ -1,7 +1,7 @@
 import logging
 from collections import namedtuple
 from datetime import datetime
-from typing import Union, Optional, Any, TYPE_CHECKING
+from typing import Union, Optional, Any
 from flask import current_app as realtime_service_app
 import polars
 from polars.dataframe import frame
@@ -11,7 +11,7 @@ from adp_realtime_api.constants import DATETIME_FORMAT
 from adp_realtime_api.core import ID_TIME_AGG_FORMATTER, ID_TIME_AGG_EXEC_FORMATTER
 from adp_realtime_api.database_utils.database_reflection import BaselineResults, DetectedResults
 from dynamic_config import DynamicConfig
-from sqlalchemy.exc import DatabaseError, OperationalError, DBAPIError, TimeoutError, IntegrityError
+from sqlalchemy.exc import DatabaseError, OperationalError, DBAPIError, TimeoutError
 
 logger = logging.getLogger(__name__)
 logger.setLevel(realtime_service_app.logger.level)
@@ -25,6 +25,7 @@ class ResultsBase(object):
     def __init__(self, extra_log_attributes: dict):
         self._original_source_data = None
         self._filter_dict = None
+        self._filtered_last_run_utc_datetime_obj = None
         self.extra_log_attributes = extra_log_attributes
         self.__set_formatter()
 
@@ -41,54 +42,32 @@ class ResultsBase(object):
         return set(self.original_source_data.columns)
 
     @property
-    def original_source_shape(self):
-        return self.original_source_data.shape
-
-    @property
-    def filtered_shape(self):
-        return self.filtered_source_data.shape
-
-    @property
-    def last_run_utc_datetime_obj(self) -> datetime:
-        return self.original_source_data.group_by('detection_group').max().select('date_time_utc').min().item()
-
-    @property
-    def last_run_utc_str_format(self) -> str:
-        return self.last_run_utc_datetime_obj.strftime(DATETIME_FORMAT)
-
-    @property
-    def filtered_last_run_utc_str_format(self) -> str:
-        if hasattr(self, "filtered_last_run_utc_datetime_obj"):
-            return self.filtered_last_run_utc_datetime_obj.strftime(DATETIME_FORMAT)
-        return self.last_run_utc_str_format
-
-    @property
     def filter_dict(self) -> Optional[dict]:
         return self._filter_dict
 
-    @filter_dict.setter
-    def filter_dict(self, value: dict):
-        if not isinstance(value, dict):
-            raise TypeError
-        self._filter_dict = value
-
     @property
-    def filtered_source_data(self) -> Optional[frame.DataFrame]:
-        if self.filter_dict is not None and isinstance(self.filter_dict, dict):
-            if len(self.filter_dict) > 0:
-                filtered_df = self.original_source_data.sql("select * from self where 0 = 1")
-                for detection_group_name, dt_utc in self.filter_dict.items():
-                    filtered_df.extend(self.original_source_data.filter(
-                        (polars.col("detection_group") == detection_group_name) & (
-                                    polars.col("date_time_utc") > dt_utc)))
+    def filtered_last_run_utc_datetime_obj(self) -> Optional[datetime]:
+        return self._filtered_last_run_utc_datetime_obj
 
-                if filtered_df.shape[0] > 0:
-                    setattr(self, "filtered_last_run_utc_datetime_obj",
-                            filtered_df.group_by('detection_group').max().select('date_time_utc').min().item())
-                return filtered_df
-            else:
-                return self.original_source_data
-        return None
+    @filter_dict.setter
+    def filter_dict(self, new_value: dict):
+        """
+        filter_dict usage expects that the key  will be a detection_group and the value will be a datetime obj which
+        will be applied to the date_time_utc column and only dates more recent than the value will be retained. This 
+        method will throw TypeError if any of the values are not a datetime type.  To remove filter and cause the 
+        filtered_source_data to return None set filter_dict to None.  To remove filter and cause the 
+        filtered_source_data to return the unfiltered original source data set filter_dict to empty dictionary.
+        :param new_value: 
+        :return: 
+        """
+        if new_value is not None:
+            if not isinstance(new_value, dict):
+                raise TypeError
+            elif len(new_value)>0:
+                for detection_group_name,min_dt_utc in new_value.items():
+                    if not isinstance(min_dt_utc,datetime):
+                        raise TypeError
+        self._filter_dict = new_value
 
     def __set_formatter(self):
         if isinstance(self.extra_log_attributes, dict) and "execution_key" in self.extra_log_attributes.keys():
@@ -106,28 +85,85 @@ class ResultsPolars(ResultsBase):
     def writable_source_data(self):
         return self.original_source_data.to_dicts()
 
+    @property
+    def original_source_shape(self):
+        return None if self.original_source_data is None else self.original_source_data.shape
+
+    @property
+    def row_count(self) -> Optional[int]:
+        return None if self.original_source_shape is None else self.original_source_shape[0]
+
+    @property
+    def filtered_source_data(self) -> Optional[frame.DataFrame]:
+        """
+        Method has expectation that the filter_dict is constructed to have the key represent the specific detection_group_name, and the value represents the date that all filtered values must exceed.
+        :return: 
+        """
+        if self.filter_dict is not None and isinstance(self.filter_dict, dict):
+            if len(self.filter_dict) > 0:
+                polars.SQLContext.register("osd",self.original_source_data)
+                filtered_df = self.original_source_data.sql("select * from osd where 0 = 1")
+                for detection_group_name, dt_utc in self.filter_dict.items():
+                    filtered_df.extend(self.original_source_data.filter(
+                        (polars.col("detection_group") == detection_group_name) & (
+                                polars.col("date_time_utc") > dt_utc)))
+                if filtered_df.shape[0] > 0:
+                    self._filtered_last_run_utc_datetime_obj = filtered_df.group_by('detection_group').max().select('date_time_utc').min().item()
+                else:
+                    self._filtered_last_run_utc_datetime_obj = None
+                return filtered_df
+            else:
+                self._filtered_last_run_utc_datetime_obj = self.last_run_utc_datetime_obj
+                return self.original_source_data
+        return None
+
+    @property
+    def filtered_row_count(self) -> Optional[int]:
+        return self.row_count if self.filtered_shape is None else self.filtered_shape[0]
+
+    @property
+    def filtered_shape(self):
+        return None if self.filtered_source_data is None else self.filtered_source_data.shape
+
+    @property
+    def last_run_utc_datetime_obj(self) -> Optional[datetime]:
+        return None if self.original_source_data is None else self.original_source_data.group_by('detection_group').max().select('date_time_utc').min().item()
+
+    @property
+    def last_run_utc_str_format(self) -> Optional[str]:
+        return self.last_run_utc_datetime_obj.strftime(DATETIME_FORMAT)
+
+    @property
+    def filtered_last_run_utc_datetime_obj(self) -> Optional[datetime]:
+        return self._filtered_last_run_utc_datetime_obj
+
+    @property
+    def filtered_last_run_utc_str_format(self) -> Optional[str]:
+        return self.last_run_utc_str_format if self.filtered_last_run_utc_datetime_obj is None else self.filtered_last_run_utc_datetime_obj.strftime(DATETIME_FORMAT)
+
     def validate_columns(self) -> namedtuple:
         """
         Compares the list of columns in the original_source_data dataframe against the list of columns (order included)
-        to the BaselineResults table.
+        to the detected_results table.
 
         :return: ValidateColumns: a namedtuple with fields 'return_code` and `difference_set`
         """
         ValidateColumns = namedtuple("ValidateColumns", ["return_code", "extra_column_set", "missing_columns_set"])
-        if self.original_source_data.columns != BaselineResults.__table__.columns.keys():
+        if self.original_source_data.columns != DetectedResults.__table__.columns.keys():
             return ValidateColumns(return_code=False, extra_column_set=self.original_source_data_columns_as_set - set(
-                BaselineResults.__table__.columns.keys()), missing_columns_set=set(BaselineResults.__table__.columns.keys()) - self.original_source_data_columns_as_set)
+                DetectedResults.__table__.columns.keys()), missing_columns_set=set(DetectedResults.__table__.columns.keys()) - self.original_source_data_columns_as_set)
         return ValidateColumns(return_code=True, extra_column_set=None, missing_columns_set=None)
 
     def truncate_result_set(self):
         """
-        Called when needing to truncate the set of columns in the result set to match the columns in the BaselineResults
-        table.
+        Called when needing to truncate the set of columns in the result set to match the columns in the DetectedResults
+        table. TODO May need to check column keys before running the select statement because missing keys will throw an uncaught error
+
         :return:
         """
         if DynamicConfig.get_logging_detail_level() >= 5:
             logger.info(f"Number of columns before truncate: {len(self.original_source_data.columns)}", extra=self.extra_log_attributes)
-        self.original_source_data = self.original_source_data.select(BaselineResults.__table__.columns.keys())
+        self.original_source_data = self.original_source_data.select(DetectedResults.__table__.columns.keys())
         if DynamicConfig.get_logging_detail_level() >= 5:
             logger.info(f"Number of columns after truncate: {len(self.original_source_data.columns)}", extra=self.extra_log_attributes)
 
@@ -141,7 +177,7 @@ class ResultsPolars(ResultsBase):
         list_o_essentials = list()
         list_o_nullables = list()
         for column in missing_columns:
-            if not BaselineResults.__table__.columns[column].nullable:
+            if not DetectedResults.__table__.columns[column].nullable:
                 list_o_essentials.append(column)
             else:
                 list_o_nullables.append(polars.lit(None).alias(name=column))
@@ -150,7 +186,7 @@ class ResultsPolars(ResultsBase):
         self.original_source_data = self.original_source_data.with_columns(list_o_nullables)
         return AddedColumnResult(return_code=True, essential_columns_list=None)
 
-    def clean_up_expired(self) -> bool:
+    def clean_up_expired_baseline(self) -> bool:
         """
         Determines and removes any already existing matching Baseline Results for a Detection Group created previously
         to replace with the current result set created.

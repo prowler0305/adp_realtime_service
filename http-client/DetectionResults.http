@@ -15,7 +15,7 @@ GET {{host}}/results?detection_id=1940&start_time=2024-06-18%2013:00:00&end_time
 Accept: application/json
 
 ###
-# POST request for Anamoly Detection Results to run realtime processing.
+# POST request for Anamoly Detection Results to run realtime processing - Fixed Threshold in Dev
 # @timeout 600
 POST {{host}}/results/realtime
 Content-Type: application/json
@@ -24,4 +24,16 @@ Accept: application/json
 {
   "detection_id": 2,
   "time_aggregation": "QH"
+}
+
+###
+# POST request for Anamoly Detection Results to run realtime processing - Internal Handler in Dev
+# @timeout 6000
+POST {{host}}/results/realtime
+Content-Type: application/json
+Accept: application/json
+
+{
+  "detection_id": 42,
+  "time_aggregation": "5M"
 }

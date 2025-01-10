@@ -20,8 +20,11 @@ class DetectedResultsSchema(ResultsBaseSchema):
 
 class RealtimeResultPostSchema(Schema):
     detection_id = fields.Integer(required=True, load_only=True)
-    time_aggregation = fields.Str(required=True, load_only=True,
+    time_aggregation = fields.Str(required=True,
                                   validate=OneOf(choices=TIME_AGG_CHOICES))
+    T_LAST_RUN_UTC = fields.String(dump_only=True)
+    PROCESS_DURATION = fields.Number(dump_only=True)
+    ROWS_INSERTED = fields.Number(dump_only=True)
 
 
 class DetectedResultsPaginationSchema(PaginationSchema):

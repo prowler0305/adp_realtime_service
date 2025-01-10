@@ -1,16 +1,14 @@
 import inspect
 import logging
 import time
-from types import MappingProxyType
+
 from typing import Optional
 
 from flask import current_app as baseline_service_app
-
 from adp_realtime_api.core import ID_TIME_AGG_EXEC_FORMATTER, ID_TIME_AGG_FORMATTER
 from adp_realtime_api.core.connection_def_component import ConnectionDefinitionUtility
 from adp_realtime_api.core.detection_def_component import DetectionDefinitionUtility
 from adp_realtime_api.core.methodology_handlers.handler_abstract import MethodHandlerAbstract
-from adp_realtime_api.database_utils.database_reflection import DetectedResults
 from adp_realtime_api.services.database import DatabaseUtility
 from adp_realtime_api.services.email import EmailServices
 from dynamic_config import DynamicConfig
@@ -30,7 +28,7 @@ class InternalHandler(MethodHandlerAbstract):
 
     @classmethod
     def extra_log_attributes(cls):
-        return None if cls._extra_log_attributes is None else MappingProxyType(cls._extra_log_attributes)
+        return None if cls._extra_log_attributes is None else cls._extra_log_attributes
 
     @property
     def database_comp(self) -> Optional[DatabaseUtility]:
@@ -85,8 +83,8 @@ class InternalHandler(MethodHandlerAbstract):
             if self._prep_source_for_processing():
                 if self._process_prepped_source_data():
                     if self._prep_result_structure():
-                        if self._clean_up_expired():
-                            if self._write_to_destination():
+                        if self._write_to_destination():
+                            if self._clean_up_expired():
                                 self.process_duration = time.time() - process_start_time
                                 return True
 
@@ -119,7 +117,7 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-        return True
+        return self.database_comp.retrieve_related_bl_results()
 
     def _process_prepped_source_data(self, **kwargs) -> bool:
         """
@@ -129,7 +127,7 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-        return True
+        return self.database_comp.join_rt_with_baseline()
 
     def _prep_result_structure(self, **kwargs) -> bool:
         """
@@ -146,13 +144,13 @@ class InternalHandler(MethodHandlerAbstract):
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
         # Validate dataframe has same columns as baseline_results table
-        validate_col_nt = self.database_comp.results_obj.validate_columns()
+        validate_col_nt = self.database_comp.detected_results_obj.validate_columns()
         if not validate_col_nt.return_code:
             if validate_col_nt.missing_columns_set is not None:
                 logger.warning(f"Columns {validate_col_nt.missing_columns_set} are required to exist. Attempting "
                                f"to add any columns that are allowed to be nullable.",
                                extra=self.extra_log_attributes())
-            add_cols_nt = self.database_comp.results_obj.add_missing_columns(
+            add_cols_nt = self.database_comp.detected_results_obj.add_missing_columns(
                 missing_columns=validate_col_nt.missing_columns_set)
             if not add_cols_nt.return_code:
                 logger.warning(f"The following columns are essential {add_cols_nt.essential_columns_list}, and can "
@@ -161,9 +159,9 @@ class InternalHandler(MethodHandlerAbstract):
 
             if validate_col_nt.extra_column_set is not None:
                 logger.warning(
-                    f"Source data columns does not match BaselineResults table columns, result set has columns "
+                    f"Source data columns does not match Detected_Results table columns, result set has columns "
                     f"{validate_col_nt.extra_column_set} which will be truncated.", extra=self.extra_log_attributes())
-                self.database_comp.results_obj.truncate_result_set()
+                self.database_comp.detected_results_obj.truncate_result_set()
         return True
 
     def _clean_up_expired(self, **kwargs) -> bool:
@@ -176,7 +174,7 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-        cleaned_up = self.database_comp.results_obj.clean_up_expired()
+        cleaned_up = self.database_comp.detected_results_obj.clean_up_expired_baseline()
         if not cleaned_up:
             email_subject = f"Error Baseline Service | Failed to cleanup expired Baseline results for Detection ID: {self.det_def.detection_id}"
             to_address = DynamicConfig.get_platform_maintainers()
@@ -195,7 +193,7 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-        return self.database_comp.write_out_results()
+        return self.database_comp.write_out_results(writable_data=self.database_comp.detected_results_obj.writable_source_data)
 
 
 class InternalService(object):
