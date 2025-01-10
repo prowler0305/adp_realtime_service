@@ -144,4 +144,5 @@ class AdpDetectedResults(Resource):
         process_data_results=process_data.run_realtime()
         if not process_data_results:
             return False
+        logger.info("Completion of realtime results processing.", extra=self.extra_log_attributes)
         return jsonify(RealtimeResultPostSchema().dump(process_data_results))

@@ -52,8 +52,6 @@ methodology_factory.register_builder("internal_via_api", (InternalViaApiService(
 methodology_factory.register_builder("fixed_via_api", (FixedViaApiService()))
 
 
-
-
 class ProcessData(object):
     def __init__(self, detection_def_comp: DetectionDefinitionUtility, connection_def_comp: ConnectionDefinitionUtility,
                  extra_log_attributes: dict, execution_key=None):
@@ -75,7 +73,8 @@ class ProcessData(object):
             # calls and receives (i.e. save into a variable) the factory instance output with the identification type
             handler_interface = methodology_factory.get(self._det_def.realtime_methodology_detail_obj.handler_type)
             # calls that product of the factories (i.e. the class instance returned) process()
-            if handler_interface.process(detection_def_comp=self._det_def, conn_def_comp=self._conn_def, extra_log_attributes=self.extra_log_attributes):
+            if handler_interface.process(detection_def_comp=self._det_def, conn_def_comp=self._conn_def,
+                                         extra_log_attributes=self.extra_log_attributes):
                 update_dict = dict(detection_id=self._det_def.detection_id, internal_only=True,
                                    realtime_time_agg_json=dict(time_agg=self._det_def.time_aggregation,
                                                                time_agg_details_to_update=dict(
@@ -88,20 +87,24 @@ class ProcessData(object):
                     update_payload=update_dict)
                 if not update_resp_nt.return_code:
                     return False
-                if DynamicConfig.get_logging_detail_level() >=3:
-                    logger.info(f"Processing completed with the following details: {update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')}", extra=self.extra_log_attributes)
+                if DynamicConfig.get_logging_detail_level() >= 1:
+                    logger.info(
+                        f"Processing completed with the following details: {update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')}",
+                        extra=self.extra_log_attributes)
                 return_payload = update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')
                 return_payload['time_aggregation'] = self._det_def.time_aggregation
                 return return_payload
         else:
-            logger.info(f"Incorrect/Invalid handler type `{self._det_def.realtime_methodology_detail_obj.handler_type}` "
-                        f"specified for Methodology ID: {self._det_def.realtime_methodology_detail_obj.methodology_id} "
-                        f"Valid registered types are {methodology_factory.builder_types}", extra=self.extra_log_attributes)
+            logger.info(
+                f"Incorrect/Invalid handler type `{self._det_def.realtime_methodology_detail_obj.handler_type}` "
+                f"specified for Methodology ID: {self._det_def.realtime_methodology_detail_obj.methodology_id} "
+                f"Valid registered types are {methodology_factory.builder_types}", extra=self.extra_log_attributes)
             email_subject = f"Error Realtime Service | Invalid/missing Handler Type for Methodology ID: {self._det_def.realtime_methodology_detail_obj.methodology_id}"
             to_address = self._det_def.realtime_methodology_detail_obj.owner_email_addr
             cc_address = self._det_def.owner_email_addr
-            email_body = (f"Methodology ID: {self._det_def.realtime_methodology_detail_obj.methodology_id} specifies as a "
-                          f"handler type: {self._det_def.realtime_methodology_detail_obj.handler_type} which is not one of the register types of {methodology_factory.builder_types}")
+            email_body = (
+                f"Methodology ID: {self._det_def.realtime_methodology_detail_obj.methodology_id} specifies as a "
+                f"handler type: {self._det_def.realtime_methodology_detail_obj.handler_type} which is not one of the register types of {methodology_factory.builder_types}")
             self.email_service.send_email(subject=email_subject, to_address=to_address, cc_address=cc_address,
                                           email_content=email_body)
             return False
