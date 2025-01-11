@@ -13,7 +13,8 @@ class BaseConfig:
     MAIL_SERVER = "Corpmta.uscc.com"
     MAIL_PORT = 25
     MAIL_DEBUG = False
-    EXECUTION_KEY_LENGTH = int(os.environ.get("execution_key_length", "15")) if int(os.environ.get("execution_key_length", "15")) <= 15 else 15
+    EXECUTION_KEY_LENGTH = int(os.environ.get("execution_key_length", "15")) if int(
+        os.environ.get("execution_key_length", "15")) <= 15 else 15
     MAIL_DEFAULT_SENDER = 'ADP_Realtime_Service@noreply.com'
     CONFIG_FILE = os.environ.get("config_file")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -48,17 +49,20 @@ class QaConfig(BaseConfig):
     HOST = os.environ.get("HOST", "0.0.0.0")
     CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'http://adp-config-service.sa1036-qa.svc.cluster.local:8080')}/api/v1"
 
+
 class UatConfig(BaseConfig):
     DEBUG = strtobool(os.environ.get("DEBUG", "True"))
     PORT = int(os.environ.get('PORT', 8080))
     HOST = os.environ.get('HOST') or '0.0.0.0'
     CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'http://adp-config-service.sa1036-uat.svc.cluster.local:8080')}/api/v1"
 
+
 class StgConfig(BaseConfig):
     DEBUG = False
     PORT = int(os.environ.get("PORT", 8080))
     HOST = os.environ.get("HOST", "0.0.0.0")
     CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'http://adp-config-service.sa1036-stg.svc.cluster.local:8080')}/api/v1"
+
 
 class ProductionConfig(BaseConfig):
     DEBUG = False
