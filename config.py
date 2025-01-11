@@ -68,4 +68,8 @@ class ProductionConfig(BaseConfig):
     DEBUG = False
     PORT = int(os.environ.get("PORT", 8080))
     HOST = os.environ.get("HOST", "0.0.0.0")
+    DB_HOST = os.environ.get("db_host", "KPISPRD.USCC.COM")
+    DB_PORT = os.environ.get("db_port", "1523")
+    SERVICE_NAME = os.environ.get("service_name", "KPISPRD_APP")
     CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'http://adp-config-service.sa1036-prod.svc.cluster.local:8080')}/api/v1"
+    SQLALCHEMY_DATABASE_URI = f"oracle+cx_oracle://{BaseConfig.DB_USER}:{BaseConfig.DB_PASS}@(DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST={DB_HOST})(PORT={DB_PORT}))(CONNECT_DATA=(SERVICE_NAME={SERVICE_NAME})))/?encoding=UTF-8&nencoding=UTF-8"
