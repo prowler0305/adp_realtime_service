@@ -20,7 +20,25 @@ class DynamicConfig(object):
     config_map_tuple = None
 
     @classmethod
-    def get_logging_detail_level(cls):
+    def get_logging_detail_level(cls)->int:
+        """
+        logging_detail_level provides a mechanism to easily increase or decrease the amount of information published
+        using information level logging.  Detail level numbers are expected to be inclusive of any numbers smaller
+        than the one specified.  Following is rule of thumb set of examples of what might belong at each level:
+        1 => High level progress - mostly in the methods closest to the instantiation of the project
+        2 => Progress messages showing as each method that represents a stage in the sequence of processing is triggered
+        3 => <unused>
+        4 => <unused>
+        5 => Specific str output relevant to the dynamically populated content. Should be logged prior to usage.  eg sql exec statements, connnection strings etc.
+        6 =>.<unused>
+        7 => Dump some number of rows of polars/pandas objects
+        8 => Logging output from composite classes (significant number of logging lines potentially generated!)
+        9 => <unused>
+        10 => Dump contents of data objects (summary)
+        11 => Dump contents of data objects (detail)
+        12 => Generate Files containing Data from objects (TODO: Add mechanism to specify format/location/means for persisting the files)
+        :return:integer
+        """
         return int(cls.config_map_tuple.config_map_dict.get("logging_detail_level"))
 
     @classmethod
