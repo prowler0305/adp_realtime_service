@@ -14,4 +14,4 @@ if __name__ != '__main__':
 
 
 if __name__ == '__main__':
-    adp_realtime_app.run()
+    adp_realtime_app.run(host=adp_realtime_app.config.get("HOST"), port=adp_realtime_app.config.get("PORT"))
