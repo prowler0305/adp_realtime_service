@@ -17,6 +17,16 @@ class DetectedResults(Base):
     __table_args__ = table_args_dict
     __table__ = Table(__tablename__, Base.metadata, **__table_args__)
 
+    def __str__(self):
+        str_return = "DetectedResults("
+        b_First = ""
+        for k, v in self.__dict__.items():
+            if not k.startswith("_"):
+                str_return += f"{b_First}{k}={v}"
+                b_First = ", "
+        str_return += ")"
+        return str_return
+
 
 class BaselineResults(Base):
     """
@@ -26,3 +36,12 @@ class BaselineResults(Base):
     __table_args__ = table_args_dict
     __table__ = Table(__tablename__, Base.metadata, **__table_args__)
 
+    def __str__(self):
+        str_return = "BaselineResults("
+        b_First = ""
+        for k, v in self.__dict__.items():
+            if not k.startswith("_"):
+                str_return += f"{b_First}{k}={v}"
+                b_First = ", "
+        str_return += ")"
+        return str_return
