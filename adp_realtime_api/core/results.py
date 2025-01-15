@@ -91,7 +91,7 @@ class ResultsPolars(ResultsBase):
 
     @property
     def row_count(self) -> Optional[int]:
-        return None if self.original_source_shape is None else self.original_source_shape[0]
+        return 0 if self.original_source_shape is None else self.original_source_shape[0]
 
     @property
     def filtered_source_data(self) -> Optional[frame.DataFrame]:
@@ -109,6 +109,12 @@ class ResultsPolars(ResultsBase):
                                 polars.col("date_time_utc") > dt_utc)))
                 if filtered_df.shape[0] > 0:
                     self._filtered_last_run_utc_datetime_obj = filtered_df.group_by('detection_group').max().select('date_time_utc').min().item()
+                    if DynamicConfig.get_logging_detail_level() >=11:
+                        logging.info(f"Dumping Data for Filtered Data:\n\tSchema: {filtered_df.schema}\n\tShape: {filtered_df.shape}", extra=self.extra_log_attributes)
+                        if DynamicConfig.get_logging_detail_level() >=12:
+                            for row in filtered_df.to_dicts():
+                                logging.info(f"\t\t{row}", extra=self.extra_log_attributes)
+
                 else:
                     self._filtered_last_run_utc_datetime_obj = None
                 return filtered_df
@@ -129,6 +135,8 @@ class ResultsPolars(ResultsBase):
 
     @property
     def last_run_utc_str_format(self) -> Optional[str]:
+        if self.last_run_utc_datetime_obj is None:
+            return None
         return self.last_run_utc_datetime_obj.strftime(DATETIME_FORMAT)
 
     @property
@@ -197,7 +205,7 @@ class ResultsPolars(ResultsBase):
             if DynamicConfig.get_logging_detail_level() >= 5:
                 logging.info(f"Baseline Results will have the following rules applied:\n"
                              f"\tdetection_group == '{group_by_tuple[0]}'"
-                             f"\tdate_time_utc <= {delete_end_date}")
+                             f"\tdate_time_utc <= {delete_end_date}", extra=self.extra_log_attributes)
             try:
                 db.session.query(BaselineResults).filter(BaselineResults.detection_group == group_by_tuple[0],
                                                          BaselineResults.detection_id == group_by_tuple[1],
@@ -243,3 +251,7 @@ class ResultsPolars(ResultsBase):
         """
         if column_name in self.original_source_data_columns_as_set:
             return self.original_source_data.select(column_name).max().item(0, 0)
+
+    @property
+    def original_df(self) -> Optional[frame.DataFrame]:
+        return self._original_source_data
