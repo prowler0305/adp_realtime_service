@@ -245,6 +245,8 @@ class DatabaseUtility(object):
         
         :return: Dict of detection_groups and their max date_times
         """
+        if DynamicConfig.get_logging_detail_level() >=5:
+            logger.info(f"Retrieving the max date per detection_group from the detected_results table for results >= {self.det_def.realtime_current_time_agg_last_run_utc_datetime_obj}", extra = self.extra_log_attributes)
         try:
             return dict(db.session.query(DetectedResults.detection_group,
                                          func.max(
@@ -261,7 +263,8 @@ class DatabaseUtility(object):
         return None
 
     def detected_results_min_max_dates(self) -> Optional[datetime]:
-        return self.det_def.realtime_current_time_agg_last_run_utc_datetime_obj  if self.detected_results_max_dates() is None else min(self.detected_results_max_dates().values())
+        tmp_md_dict = self.detected_results_max_dates()
+        return self.det_def.realtime_current_time_agg_last_run_utc_datetime_obj  if tmp_md_dict is None or len(tmp_md_dict) == 0 else min(tmp_md_dict.values())
 
     def _retrieve_related_detected_results(self) -> bool:
         """
