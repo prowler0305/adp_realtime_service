@@ -173,13 +173,12 @@ class DatabaseUtility(object):
             return False
         self._results_obj = ResultsPolars(extra_log_attributes=self.extra_log_attributes)
         self._results_obj.original_source_data = df
+        self.new_last_run_utc_dt = self.results_obj.last_run_utc_datetime_obj
         if DynamicConfig.get_logging_detail_level() >=11:
             logging.info(f"Dumping Data for Retrieved Data:\n\tSchema: {self.results_df.schema}\n\tShape: {self.results_df.shape}", extra=self.extra_log_attributes)
             if DynamicConfig.get_logging_detail_level() >=12:
                 for row in self.results_obj.writable_source_data:
                     logging.info(f"\t\t{row}", extra=self.extra_log_attributes)
-
-
         return True
 
     def write_out_results(self, writable_data=None) -> namedtuple:
@@ -324,7 +323,7 @@ class DatabaseUtility(object):
         if self.detected_results_obj.row_count < rc_before:
             if DynamicConfig.get_logging_detail_level() >= 3:
                 logger.info(
-                    f"{rc_before - self.detected_results_obj.row_count} duplicate records were eliminated prior to attempt to write", extra=self.extra_log_attributes)
+                    f"{rc_before - self.detected_results_obj.row_count} duplicate records were eliminated prior to attempt to write, {self.detected_results_obj.row_count} records remain to be written.", extra=self.extra_log_attributes)
         return True
 
     def retrieve_related_bl_results(self) -> bool:
