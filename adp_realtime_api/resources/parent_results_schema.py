@@ -24,7 +24,7 @@ class ResultsBaseSchema(CommonRequestParamsSchema, Schema):
     upper_threshold = fields.Number(dump_only=True)
     period_group_count = fields.Number(dump_only=True)
     days_in_baseline = fields.Integer(dump_only=True)
-    meta_data = ResponseJSON(dump_only=True)
+    meta_data_json = ResponseJSON(dump_only=True)
     uscc_ci_name = fields.String(dump_only=True)
     rec_create_date = fields.DateTime(format='%Y-%m-%d %H:%M:%S', dump_only=True)
     last_update_date = fields.DateTime(format='%Y-%m-%d %H:%M:%S', dump_only=True)
