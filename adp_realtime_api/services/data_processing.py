@@ -109,13 +109,17 @@ class ProcessData(object):
                                       ,realtime_time_agg_json=dict(time_agg=self._det_def.time_aggregation)
                                       )
                     update_resp_nt = run_response(False,None,None)
-                    if not update_resp_nt.return_code:
-                        return run_response(False,None,None)
                     if DynamicConfig.get_logging_detail_level() >= 1:
                         logger.info(
-                            f"Processing completed with the following details: {update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')}",
+                            f"Processing completed but no updates to definition are required:",
                             extra=self.extra_log_attributes)
+                    if not update_resp_nt.return_code:
+                        return run_response(False,None,None)
 
+                if DynamicConfig.get_logging_detail_level() >= 1:
+                    logger.info(
+                        f"Processing completed with the following details: {update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')}",
+                        extra=self.extra_log_attributes)
                 return_payload = update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')
                 return_payload['time_aggregation'] = self._det_def.time_aggregation
                 return run_response(True,return_payload,None)
