@@ -76,6 +76,9 @@ marshmallow==3.23.1
     # via -r requirements.in
 nh3==0.2.19
     # via readme-renderer
+oracledb==2.5.0
+    # via
+    #  requirements.txt
 packaging==24.2
     # via
     #   build
