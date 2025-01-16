@@ -14,7 +14,7 @@ class DetectedResultsSchema(ResultsBaseSchema):
     metric_value = fields.Integer(dump_only=True)
     observation_count = fields.Integer(dump_only=True)
     published_flag = fields.Boolean(dump_only=True)
-    #realtime_transition_date = fields.DateTime(dump_only=True)
+    realtime_transition_date = fields.DateTime(dump_only=True)
     anomalies_only = fields.Boolean(load_only=True)
 
 
