@@ -117,11 +117,11 @@ class InternalHandler(MethodHandlerAbstract):
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
         if not self.database_comp.retrieve_via_polars():
-            if DynamicConfig.get_logging_detail_level() > 5:
-                logger.info(self.database_comp.results_obj.original_source_shape, extra=self.extra_log_attributes())
+            if DynamicConfig.get_logging_detail_level() > 2:
+                logger.info(f"Retrieved no records. Shape: {self.database_comp.results_obj.original_source_shape}", extra=self.extra_log_attributes())
                 return False
-            self.database_comp.new_last_run_utc_dt = self.database_comp.results_obj.last_run_utc_datetime_obj
-            self.database_comp.rows_inserted=self.database_comp.results_obj.row_count
+        self.database_comp.new_last_run_utc_dt = self.database_comp.results_obj.last_run_utc_datetime_obj
+        self.database_comp.rows_inserted=self.database_comp.results_obj.row_count
         return True
 
     def _prep_source_for_processing(self, **kwargs) -> bool:
