@@ -110,6 +110,8 @@ class AdpDetectedResults(Resource):
         logger.info("Start of realtime results processing.", extra=self.extra_log_attributes)
 
         self._detection_definition_inst = DetectionDefinitionUtility(definition_api_tuple.resp_dict.get("items")[0], request_params.get("time_aggregation"))
+        if DynamicConfig.get_logging_detail_level()>=1:
+            logger.info(f"Starting parameters: Current Time Agg Json: {self.det_def.realtime_current_time_agg_json}")
         if self.det_def.realtime_methodology_detail_obj is not None:
             if self.det_def.realtime_populated_template_return_code:
                 if self.det_def.realtime_methodology_detail_obj.methodology_status.lower() != "will not run":
