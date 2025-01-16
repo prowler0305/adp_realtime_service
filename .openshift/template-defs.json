@@ -21,8 +21,8 @@
       "prod": {
         "params": {
           "APP_ENV": "config.ProductionConfig",
-          "POSTGRES_HOST": "",
-          "POSTGRES_PORT": "",
+          "DB_HOST": "KPISPRD.USCC.COM",
+          "DB_PORT": "1523",
           "REPLICAS": "1"
         }
       },
