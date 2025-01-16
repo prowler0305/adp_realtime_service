@@ -15,6 +15,7 @@ def create_app(test_config: bool = False) -> Flask:
 
     adp_realtime_app = Flask(__name__)
     adp_realtime_app.config.from_object(os.environ.get('app_env'))
+    adp_realtime_app.json.sort_keys = adp_realtime_app.config.get("JSON_SORT_KEYS")
     if test_config:
         # INFO Turn on FLask TESTING configuration
         adp_realtime_app.config.update(dict(TESTING=True))
