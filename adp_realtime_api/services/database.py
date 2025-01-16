@@ -163,17 +163,20 @@ class DatabaseUtility(object):
         exec_sql = sql_statement if sql_statement is not None else self._detection.realtime_populated_template
         if DynamicConfig.get_logging_detail_level() >= 5:
             logger.info(f"Executable Statement: {exec_sql}", extra=self.extra_log_attributes)
-        with g.scoped_session() as db_session:
-            schema_overrides = dict(METRIC_VALUE=pl.Float64, EXPECTED_OBSERVATION_COUNT=pl.Float64,
+        try:
+            with g.scoped_session() as db_session:
+                schema_overrides = dict(METRIC_VALUE=pl.Float64, EXPECTED_OBSERVATION_COUNT=pl.Float64,
                                     EXPECTED_VALUE=pl.Float64, LOWER_BASELINE=pl.Float64, UPPER_BASELINE=pl.Float64,
                                     Y=pl.Float64, y=pl.Float64)
-            df = pl.read_database(exec_sql, db_session, schema_overrides=schema_overrides).rename(
+                df = pl.read_database(exec_sql, db_session, schema_overrides=schema_overrides).rename(
                 lambda column_name: column_name.lower())
-        if df.height == 0:
+        except (OperationalError, DBAPIError, IntegrityError, TypeError, DatabaseError):
+            logger.exception("Failure reading/parsing Data", extra=self.extra_log_attributes)
             return False
         self._results_obj = ResultsPolars(extra_log_attributes=self.extra_log_attributes)
         self._results_obj.original_source_data = df
-        self.new_last_run_utc_dt = self.results_obj.last_run_utc_datetime_obj
+        if df.height > 0:
+            self.new_last_run_utc_dt = self.results_obj.last_run_utc_datetime_obj
         if DynamicConfig.get_logging_detail_level() >=11:
             logging.info(f"Dumping Data for Retrieved Data:\n\tSchema: {self.results_df.schema}\n\tShape: {self.results_df.shape}", extra=self.extra_log_attributes)
             if DynamicConfig.get_logging_detail_level() >=12:

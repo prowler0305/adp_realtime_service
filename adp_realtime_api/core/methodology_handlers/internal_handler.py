@@ -120,9 +120,11 @@ class InternalHandler(MethodHandlerAbstract):
             if DynamicConfig.get_logging_detail_level() > 2:
                 logger.info(f"Retrieved no records. Shape: {self.database_comp.results_obj.original_source_shape}", extra=self.extra_log_attributes())
                 return False
-        self.database_comp.new_last_run_utc_dt = self.database_comp.results_obj.last_run_utc_datetime_obj
-        self.database_comp.rows_inserted=self.database_comp.results_obj.row_count
-        return True
+        if self.database_comp.results_obj.row_count>0:
+            self.database_comp.new_last_run_utc_dt = self.database_comp.results_obj.last_run_utc_datetime_obj
+            self.database_comp.rows_inserted=self.database_comp.results_obj.row_count
+            return True
+        return False
 
     def _prep_source_for_processing(self, **kwargs) -> bool:
         """
