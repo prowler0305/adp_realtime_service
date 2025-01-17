@@ -35,31 +35,31 @@ class LocalConfig(BaseConfig):
     CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'http://localhost:5000')}/api/v1"
 
 class DevelopmentConfig(BaseConfig):
-    DEBUG = True
+    DEBUG = strtobool(os.environ.get("DEBUG", "False"))
     PORT = int(os.environ.get("PORT", 8080))
     HOST = os.environ.get("HOST", "0.0.0.0")
     CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'http://adp-config-service.sa1036-dev.svc.cluster.local:8080')}/api/v1"
 
 class QaConfig(BaseConfig):
-    DEBUG = True
+    DEBUG = strtobool(os.environ.get("DEBUG", "False"))
     PORT = int(os.environ.get("PORT", 8080))
     HOST = os.environ.get("HOST", "0.0.0.0")
     CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'http://adp-config-service.sa1036-qa.svc.cluster.local:8080')}/api/v1"
 
 class UatConfig(BaseConfig):
-    DEBUG = strtobool(os.environ.get("DEBUG", "True"))
+    DEBUG = strtobool(os.environ.get("DEBUG", "False"))
     PORT = int(os.environ.get('PORT', 8080))
     HOST = os.environ.get('HOST') or '0.0.0.0'
     CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'http://adp-config-service.sa1036-uat.svc.cluster.local:8080')}/api/v1"
 
 class StgConfig(BaseConfig):
-    DEBUG = False
+    DEBUG = strtobool(os.environ.get("DEBUG", "False"))
     PORT = int(os.environ.get("PORT", 8080))
     HOST = os.environ.get("HOST", "0.0.0.0")
     CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'http://adp-config-service.sa1036-stg.svc.cluster.local:8080')}/api/v1"
 
 class ProductionConfig(BaseConfig):
-    DEBUG = False
+    DEBUG = strtobool(os.environ.get("DEBUG", "False"))
     PORT = int(os.environ.get("PORT", 8080))
     HOST = os.environ.get("HOST", "0.0.0.0")
     CONFIG_SERVICE_URL = f"{os.environ.get('config_service_url', 'http://adp-config-service.sa1036-prod.svc.cluster.local:8080')}/api/v1"
