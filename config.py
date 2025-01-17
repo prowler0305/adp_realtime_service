@@ -17,6 +17,7 @@ class BaseConfig:
         os.environ.get("execution_key_length", "15")) <= 15 else 15
     MAIL_DEFAULT_SENDER = 'ADP_Realtime_Service@noreply.com'
     CONFIG_FILE = os.environ.get("config_file")
+    DATETIME_FORMAT = os.environ.get("datetime_format", "%Y-%m-%d %H:%M:%S")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     DB_HOST = os.environ.get("db_host", "KPISDEV.USCC.COM")
     DB_PORT = os.environ.get("db_port", "1521")
