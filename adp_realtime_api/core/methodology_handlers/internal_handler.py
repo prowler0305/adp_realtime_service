@@ -5,7 +5,7 @@ from collections import namedtuple
 
 from typing import Optional
 
-from flask import current_app as baseline_service_app
+from flask import current_app as realtime_service_app
 from adp_realtime_api.core import ID_TIME_AGG_EXEC_FORMATTER, ID_TIME_AGG_FORMATTER
 from adp_realtime_api.core.connection_def_component import ConnectionDefinitionUtility
 from adp_realtime_api.core.detection_def_component import DetectionDefinitionUtility
@@ -15,7 +15,7 @@ from adp_realtime_api.services.email import EmailServices
 from dynamic_config import DynamicConfig
 
 logger = logging.getLogger(__name__)
-logger.setLevel(baseline_service_app.logger.level)
+logger.setLevel(realtime_service_app.logger.level)
 handler = logging.StreamHandler()
 logger.propagate = False
 handler.setFormatter(logging.Formatter(ID_TIME_AGG_FORMATTER))
@@ -202,7 +202,7 @@ class InternalHandler(MethodHandlerAbstract):
             to_address = DynamicConfig.get_platform_maintainers()
             email_body = (f"Check the logs for additional information.\n\n"
                           f"Logging identification info: {self.extra_log_attributes()}.\n\n"
-                          f"POD NAME that Generated Email: {baseline_service_app.config.get('POD_HOSTNAME')}")
+                          f"POD NAME that Generated Email: {realtime_service_app.config.get('POD_HOSTNAME')}")
             self.email_service.send_email(subject=email_subject, to_address=to_address, email_content=email_body)
 
         return cleaned_up
@@ -225,5 +225,6 @@ class InternalService(object):
     Factory builder for a abstract concrete class
     """
     def __call__(self, **kwargs):
-        baseline_service_app.logger.debug(f"Created instance of {repr(InternalHandler)}")
+        if DynamicConfig.get_logging_detail_level()>=1:
+            realtime_service_app.logger.info(f"Created instance of {repr(InternalHandler)}")
         return InternalHandler()

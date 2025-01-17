@@ -6,7 +6,7 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import Optional
 
-from flask import current_app as baseline_service_app
+from flask import current_app as realtime_service_app
 from sqlalchemy import func, and_
 from sqlalchemy.exc import DatabaseError
 
@@ -23,7 +23,7 @@ from adp_realtime_api.services.email import EmailServices
 from dynamic_config import DynamicConfig
 
 logger = logging.getLogger(__name__)
-logger.setLevel(baseline_service_app.logger.level)
+logger.setLevel(realtime_service_app.logger.level)
 handler = logging.StreamHandler()
 logger.propagate = False
 handler.setFormatter(logging.Formatter(ID_TIME_AGG_FORMATTER))
@@ -246,5 +246,6 @@ class FixedService(object):
     Factory builder for a abstract concrete class
     """
     def __call__(self, **kwargs):
-        baseline_service_app.logger.debug(f"Created instance of {repr(FixedHandler)}")
+        if DynamicConfig.get_logging_detail_level() >=1:
+            realtime_service_app.logger.info(f"Created instance of {repr(FixedHandler)}")
         return FixedHandler()
