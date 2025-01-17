@@ -91,31 +91,35 @@ class ResultsPolars(ResultsBase):
 
     @property
     def row_count(self) -> Optional[int]:
-        return None if self.original_source_shape is None else self.original_source_shape[0]
+        return 0 if self.original_source_shape is None else self.original_source_shape[0]
 
     @property
     def filtered_source_data(self) -> Optional[frame.DataFrame]:
         """
         Method has expectation that the filter_dict is constructed to have the key represent the specific detection_group_name, and the value represents the date that all filtered values must exceed.
+        calling when self.filter_dict is an empty dictionary or if self.filter_dict is None will result in data returned being unfiltered.
         :return: 
         """
         if self.filter_dict is not None and isinstance(self.filter_dict, dict):
             if len(self.filter_dict) > 0:
-                polars.SQLContext.register("osd",self.original_source_data)
-                filtered_df = self.original_source_data.sql("select * from osd where 0 = 1")
+                filtered_df = self.original_source_data.sql("select * from self where 0 = 1")
                 for detection_group_name, dt_utc in self.filter_dict.items():
                     filtered_df.extend(self.original_source_data.filter(
                         (polars.col("detection_group") == detection_group_name) & (
                                 polars.col("date_time_utc") > dt_utc)))
                 if filtered_df.shape[0] > 0:
                     self._filtered_last_run_utc_datetime_obj = filtered_df.group_by('detection_group').max().select('date_time_utc').min().item()
+                    if DynamicConfig.get_logging_detail_level() >=11:
+                        logging.info(f"Dumping Data for Filtered Data:\n\tSchema: {filtered_df.schema}\n\tShape: {filtered_df.shape}", extra=self.extra_log_attributes)
+                        if DynamicConfig.get_logging_detail_level() >=12:
+                            for row in filtered_df.to_dicts():
+                                logging.info(f"\t\t{row}", extra=self.extra_log_attributes)
+
                 else:
                     self._filtered_last_run_utc_datetime_obj = None
                 return filtered_df
-            else:
-                self._filtered_last_run_utc_datetime_obj = self.last_run_utc_datetime_obj
-                return self.original_source_data
-        return None
+        self._filtered_last_run_utc_datetime_obj = self.last_run_utc_datetime_obj
+        return self.original_source_data
 
     @property
     def filtered_row_count(self) -> Optional[int]:
@@ -131,6 +135,8 @@ class ResultsPolars(ResultsBase):
 
     @property
     def last_run_utc_str_format(self) -> Optional[str]:
+        if self.last_run_utc_datetime_obj is None:
+            return None
         return self.last_run_utc_datetime_obj.strftime(DATETIME_FORMAT)
 
     @property
@@ -195,13 +201,15 @@ class ResultsPolars(ResultsBase):
         # iterating over the detection_group and get min date and max date from original_results.
         do_delete = True
         for group_by_tuple, detection_group_subdata in self.original_source_data.group_by(["detection_group", "detection_id", "time_aggregation"]):
-            delete_start_date = detection_group_subdata.select("date_time_utc").min().item(0, 0)
             delete_end_date = detection_group_subdata.select("date_time_utc").max().item(0, 0)
+            if DynamicConfig.get_logging_detail_level() >= 5:
+                logging.info(f"Baseline Results will have the following rules applied:\n"
+                             f"\tdetection_group == '{group_by_tuple[0]}'"
+                             f"\tdate_time_utc <= {delete_end_date}", extra=self.extra_log_attributes)
             try:
                 db.session.query(BaselineResults).filter(BaselineResults.detection_group == group_by_tuple[0],
                                                          BaselineResults.detection_id == group_by_tuple[1],
                                                          BaselineResults.time_aggregation == group_by_tuple[2],
-                                                         BaselineResults.date_time_utc >= delete_start_date,
                                                          BaselineResults.date_time_utc <= delete_end_date).delete()
             except (DatabaseError, OperationalError, DBAPIError, TimeoutError):
                 logger.exception(f"Unable to cleanup for Detection Group {group_by_tuple[0]}", extra=self.extra_log_attributes)
@@ -243,3 +251,7 @@ class ResultsPolars(ResultsBase):
         """
         if column_name in self.original_source_data_columns_as_set:
             return self.original_source_data.select(column_name).max().item(0, 0)
+
+    @property
+    def original_df(self) -> Optional[frame.DataFrame]:
+        return self._original_source_data

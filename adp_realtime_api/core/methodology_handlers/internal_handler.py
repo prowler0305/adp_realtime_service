@@ -1,10 +1,11 @@
 import inspect
 import logging
 import time
+from collections import namedtuple
 
 from typing import Optional
 
-from flask import current_app as baseline_service_app
+from flask import current_app as realtime_service_app
 from adp_realtime_api.core import ID_TIME_AGG_EXEC_FORMATTER, ID_TIME_AGG_FORMATTER
 from adp_realtime_api.core.connection_def_component import ConnectionDefinitionUtility
 from adp_realtime_api.core.detection_def_component import DetectionDefinitionUtility
@@ -14,7 +15,7 @@ from adp_realtime_api.services.email import EmailServices
 from dynamic_config import DynamicConfig
 
 logger = logging.getLogger(__name__)
-logger.setLevel(baseline_service_app.logger.level)
+logger.setLevel(realtime_service_app.logger.level)
 handler = logging.StreamHandler()
 logger.propagate = False
 handler.setFormatter(logging.Formatter(ID_TIME_AGG_FORMATTER))
@@ -71,6 +72,7 @@ class InternalHandler(MethodHandlerAbstract):
         :param kwargs:
         :return:
         """
+        process_results_tuple = namedtuple("ProcessResults",["status","details_to_update_payload","extra"])
         if extra_log_attributes is None:
             extra_log_attributes = dict(detection_id=detection_def_comp.detection_id,
                                         time_aggregation=detection_def_comp.time_aggregation)
@@ -78,17 +80,28 @@ class InternalHandler(MethodHandlerAbstract):
         setattr(self, "_database_comp", DatabaseUtility(detection=detection_def_comp, connection=conn_def_comp,
                                                         extra_log_attributes=self.extra_log_attributes()))
         setattr(self, "_det_def", detection_def_comp)
+        update_details_payload = None
         process_start_time = time.time()
         if self._retrieve_source_data():
+            self.process_duration = time.time() - process_start_time
             if self._prep_source_for_processing():
+                self.process_duration = time.time() - process_start_time
                 if self._process_prepped_source_data():
+                    self.process_duration = time.time() - process_start_time
                     if self._prep_result_structure():
-                        if self._write_to_destination():
-                            if self._clean_up_expired():
-                                self.process_duration = time.time() - process_start_time
-                                return True
+                        self.process_duration = time.time() - process_start_time
+                        write_to_dest_results = self._write_to_destination()
+                        if write_to_dest_results.return_code:
+                            self.process_duration = time.time() - process_start_time
+                            self._clean_up_expired()
+                            update_details_payload = dict(
+                                    T_LAST_RUN_UTC=self.database_comp.new_last_run_utc_str,
+                                    PROCESS_DURATION=time.time() - process_start_time,
+                                    ROWS_INSERTED = self.database_comp.rows_inserted
+                                )
+                            return process_results_tuple("True",update_details_payload,None)
 
-        return False
+        return process_results_tuple("False",update_details_payload,None)
 
     def _retrieve_source_data(self, **kwargs) -> bool:
         """
@@ -104,10 +117,14 @@ class InternalHandler(MethodHandlerAbstract):
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
         if not self.database_comp.retrieve_via_polars():
-            if DynamicConfig.get_logging_detail_level() > 5:
-                logger.info(self.database_comp.results_obj.shape_, extra=self.extra_log_attributes())
+            if DynamicConfig.get_logging_detail_level() > 2:
+                logger.info(f"Retrieved no records. Shape: {self.database_comp.results_obj.original_source_shape}", extra=self.extra_log_attributes())
                 return False
-        return True
+        if self.database_comp.results_obj.row_count>0:
+            self.database_comp.new_last_run_utc_dt = self.database_comp.results_obj.last_run_utc_datetime_obj
+            self.database_comp.rows_inserted=self.database_comp.results_obj.row_count
+            return True
+        return False
 
     def _prep_source_for_processing(self, **kwargs) -> bool:
         """
@@ -117,6 +134,7 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
+
         return self.database_comp.retrieve_related_bl_results()
 
     def _process_prepped_source_data(self, **kwargs) -> bool:
@@ -143,7 +161,7 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-        # Validate dataframe has same columns as baseline_results table
+        # Validate dataframe has same columns as detected_results table
         validate_col_nt = self.database_comp.detected_results_obj.validate_columns()
         if not validate_col_nt.return_code:
             if validate_col_nt.missing_columns_set is not None:
@@ -162,7 +180,11 @@ class InternalHandler(MethodHandlerAbstract):
                     f"Source data columns does not match Detected_Results table columns, result set has columns "
                     f"{validate_col_nt.extra_column_set} which will be truncated.", extra=self.extra_log_attributes())
                 self.database_comp.detected_results_obj.truncate_result_set()
+        self.database_comp.remove_duplicate_detected_results_before_write()
+        self.database_comp.new_last_run_utc_dt = self.database_comp.detected_results_obj.last_run_utc_datetime_obj
+        self.database_comp.rows_inserted = self.database_comp.detected_results_obj.row_count
         return True
+
 
     def _clean_up_expired(self, **kwargs) -> bool:
         """
@@ -180,8 +202,9 @@ class InternalHandler(MethodHandlerAbstract):
             to_address = DynamicConfig.get_platform_maintainers()
             email_body = (f"Check the logs for additional information.\n\n"
                           f"Logging identification info: {self.extra_log_attributes()}.\n\n"
-                          f"POD NAME that Generated Email: {baseline_service_app.config.get('POD_HOSTNAME')}")
+                          f"POD NAME that Generated Email: {realtime_service_app.config.get('POD_HOSTNAME')}")
             self.email_service.send_email(subject=email_subject, to_address=to_address, email_content=email_body)
+
         return cleaned_up
 
     def _write_to_destination(self, **kwargs):
@@ -193,6 +216,7 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
+
         return self.database_comp.write_out_results(writable_data=self.database_comp.detected_results_obj.writable_source_data)
 
 
@@ -201,5 +225,6 @@ class InternalService(object):
     Factory builder for a abstract concrete class
     """
     def __call__(self, **kwargs):
-        baseline_service_app.logger.debug(f"Created instance of {repr(InternalHandler)}")
+        if DynamicConfig.get_logging_detail_level()>=1:
+            realtime_service_app.logger.info(f"Created instance of {repr(InternalHandler)}")
         return InternalHandler()

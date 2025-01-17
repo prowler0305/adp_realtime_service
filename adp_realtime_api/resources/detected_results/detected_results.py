@@ -30,12 +30,14 @@ class AdpDetectedResults(Resource):
     """
     Contains methods around interacting with the anomaly detected results table.
     """
+
     def __init__(self):
         self.api_service = ApiServices()
         self._detection_definition_inst = None
         self._connection_definition_inst = None
         self.extra_log_attributes = dict(detection_id=None, time_aggregation=None, execution_key=None)
-        self.execution_key = ''.join(secrets.choice(ascii_uppercase + digits + ascii_lowercase) for _ in range(realtime_service_app.config.get("EXECUTION_KEY_LENGTH")))
+        self.execution_key = ''.join(secrets.choice(ascii_uppercase + digits + ascii_lowercase) for _ in
+                                     range(realtime_service_app.config.get("EXECUTION_KEY_LENGTH")))
 
     @property
     def det_def(self) -> Optional[DetectionDefinitionUtility]:
@@ -63,7 +65,8 @@ class AdpDetectedResults(Resource):
                 elif k == 'end_time':
                     query_filters.append(DetectedResults.date_time_utc <= v)
                 elif '_regex' in k:
-                    query_filters.append(getattr(DetectedResults, k.replace("_regex", "")).regexp_match(pattern=v, flags="i"))
+                    query_filters.append(
+                        getattr(DetectedResults, k.replace("_regex", "")).regexp_match(pattern=v, flags="i"))
                 elif k in ["detection_group", "detection_name"]:
                     query_filters.append(getattr(DetectedResults, k).ilike(v))
                 elif k == 'anomalies_only':
@@ -109,19 +112,26 @@ class AdpDetectedResults(Resource):
                                               execution_key=self.execution_key))
         logger.info("Start of realtime results processing.", extra=self.extra_log_attributes)
 
-        self._detection_definition_inst = DetectionDefinitionUtility(definition_api_tuple.resp_dict.get("items")[0], request_params.get("time_aggregation"))
+        self._detection_definition_inst = DetectionDefinitionUtility(definition_api_tuple.resp_dict.get("items")[0],
+                                                                     request_params.get("time_aggregation"))
+        if DynamicConfig.get_logging_detail_level() >= 1:
+            logger.info(f"Starting parameters: Current Time Agg Json: {self.det_def.realtime_current_time_agg_json}",
+                        extra=self.extra_log_attributes)
         if self.det_def.realtime_methodology_detail_obj is not None:
             if self.det_def.realtime_populated_template_return_code:
                 if self.det_def.realtime_methodology_detail_obj.methodology_status.lower() != "will not run":
                     if self.det_def.realtime_connection_def is not None:
-                        self._connection_definition_inst = ConnectionDefinitionUtility(self.det_def.realtime_connection_def)
+                        self._connection_definition_inst = ConnectionDefinitionUtility(
+                            self.det_def.realtime_connection_def)
                     else:
-                        logger.error(f"Detection Definition is missing its Connection Definition data.", extra=self.extra_log_attributes)
+                        logger.error(f"Detection Definition is missing its Connection Definition data.",
+                                     extra=self.extra_log_attributes)
                         raise MissingConfigurationError
                 else:
-                    logger.info(f"Detection Definition is configured with Methodology ID: {self.det_def.realtime_methodology_detail_obj.methodology_id} "
-                                f"and Methodology Name: '{self.det_def.realtime_methodology_detail_obj.methodology_name}' "
-                                f"and does not need Realtime Services.", extra=self.extra_log_attributes)
+                    logger.info(
+                        f"Detection Definition is configured with Methodology ID: {self.det_def.realtime_methodology_detail_obj.methodology_id} "
+                        f"and Methodology Name: '{self.det_def.realtime_methodology_detail_obj.methodology_name}' "
+                        f"and does not need Realtime Services.", extra=self.extra_log_attributes)
                     response = make_response(dict(message="No Realtime Services Needed"))
                     response.status_code = 418
                     return response
@@ -131,7 +141,8 @@ class AdpDetectedResults(Resource):
                     extra=self.extra_log_attributes)
                 raise MissingConfigurationError
         else:
-            logger.error(f"Detection Definition is missing its Realtime Methodology data.", extra=self.det_def.extra_log_attributes)
+            logger.error(f"Detection Definition is missing its Realtime Methodology data.",
+                         extra=self.det_def.extra_log_attributes)
             raise MissingConfigurationError
         if DynamicConfig.get_logging_detail_level() >= 8:
             self.det_def.log_definition()
@@ -141,8 +152,9 @@ class AdpDetectedResults(Resource):
         process_data = ProcessData(detection_def_comp=self.det_def, connection_def_comp=self.conn_def,
                                    extra_log_attributes=self.extra_log_attributes, execution_key=self.execution_key)
         # Wrap in True/False check and return appropriate response object and log if necessary
-        process_data_results=process_data.run_realtime()
-        if not process_data_results:
+        process_data_results = process_data.run_realtime()
+        if not process_data_results.return_code:
+            logger.info("Unsuccessful Completion of realtime results processing.", extra=self.extra_log_attributes)
             return False
-        logger.info("Completion of realtime results processing.", extra=self.extra_log_attributes)
-        return jsonify(RealtimeResultPostSchema().dump(process_data_results))
+        logger.info("Successful Completion of realtime results processing.", extra=self.extra_log_attributes)
+        return jsonify(RealtimeResultPostSchema().dump(process_data_results.return_payload))
