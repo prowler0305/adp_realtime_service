@@ -134,7 +134,7 @@ class FixedHandler(MethodHandlerAbstract):
                 logger.info(self.database_comp.results_obj.original_source_shape, extra=self.extra_log_attributes())
                 return False
         self.database_comp.new_last_run_utc_dt = self.database_comp.results_obj.last_run_utc_datetime_obj
-        if min(self.database_comp.detected_results_max_dates().values())> self.database_comp.results_obj.max_val('date_time_utc'):
+        if self.database_comp.detected_results_min_max_dates()> self.database_comp.results_obj.max_val('date_time_utc'):
             self.database_comp.new_last_run_utc_dt = min(self.database_comp.detected_results_max_dates().values())
             self.database_comp.lock_new_last_run_utc()
             return False
