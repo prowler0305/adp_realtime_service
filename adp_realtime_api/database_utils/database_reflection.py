@@ -19,11 +19,11 @@ class DetectedResults(Base):
 
     def __str__(self):
         str_return = "DetectedResults("
-        b_First = ""
+        b_first = ""
         for k, v in self.__dict__.items():
             if not k.startswith("_"):
-                str_return += f"{b_First}{k}={v}"
-                b_First = ", "
+                str_return += f"{b_first}{k}={v}"
+                b_first = ", "
         str_return += ")"
         return str_return
 
@@ -38,10 +38,10 @@ class BaselineResults(Base):
 
     def __str__(self):
         str_return = "BaselineResults("
-        b_First = ""
+        b_first = ""
         for k, v in self.__dict__.items():
             if not k.startswith("_"):
-                str_return += f"{b_First}{k}={v}"
-                b_First = ", "
+                str_return += f"{b_first}{k}={v}"
+                b_first = ", "
         str_return += ")"
         return str_return

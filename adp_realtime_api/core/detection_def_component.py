@@ -1,4 +1,3 @@
-import ast
 import inspect
 import json
 import logging
@@ -31,7 +30,7 @@ class DetectionDefinitionUtility(object):
         self._baseline_methodology_obj, self._realtime_methodology_obj = self.__add_methodology_data()
 
     @property
-    def definition_data(self) -> Optional[dict]:
+    def definition_data(self) -> Union[MappingProxyType,None,dict]:
         return self._definition_data
 
     @definition_data.setter

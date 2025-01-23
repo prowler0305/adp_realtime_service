@@ -1,5 +1,6 @@
 import logging
 from collections import namedtuple
+from typing import Union
 
 from flask import current_app as realtime_service_app
 from adp_realtime_api.core import ID_TIME_AGG_EXEC_FORMATTER
@@ -62,69 +63,44 @@ class ProcessData(object):
         self.email_service = EmailServices()
         self.api_service = ApiServices()
 
-    def run_realtime(self, **kwargs) -> namedtuple:
+    @property
+    def det_def(self):
+        return self._det_def
+
+    @property
+    def conn_def(self):
+        return self._conn_def
+
+    def run_realtime(self, **kwargs) -> Union[bool,dict]:
         """
         Controls the workflow of retrieving, creating, and writing out realtime results.
 
-        :return: namedtuple obj
+        :return: False or dict with results to display
         """
         # figure out what kind of methodology type do we have (internal or external(i.e.prophet, arima))
-        run_response = namedtuple("RunResponseTuple",["return_code","return_payload", "extra"])
-        if self._det_def.realtime_methodology_detail_obj.has_handler and self._det_def.realtime_methodology_detail_obj.handler_type is not None:
+        if self.det_def.realtime_methodology_detail_obj.has_handler and self.det_def.realtime_methodology_detail_obj.handler_type is not None:
             # calls and receives (i.e. save into a variable) the factory instance output with the identification type
-            handler_interface = methodology_factory.get(self._det_def.realtime_methodology_detail_obj.handler_type)
+            handler_interface = methodology_factory.get(self.det_def.realtime_methodology_detail_obj.handler_type)
             # calls that product of the factories (i.e. the class instance returned) process()
-            handler_process_result = handler_interface.process(detection_def_comp=self._det_def, conn_def_comp=self._conn_def,
+            handler_process_result = handler_interface.process(detection_def_comp=self.det_def, conn_def_comp=self.conn_def,
                                                               extra_log_attributes=self.extra_log_attributes)
-            if not handler_process_result.status == 'failed':
-                if DynamicConfig.get_logging_detail_level() >=5:
-                    logging.info(f"handler_process_result: {handler_process_result}", extra=self.extra_log_attributes)
-                if DynamicConfig.get_logging_detail_level() >=11:
-                    logging.info( f"Results Obj Summary: \n\tSchema: {handler_interface.database_comp.results_df.schema}\n\tShape: {handler_interface.database_comp.results_df.shape}\n\tLast_run_utc: {handler_interface.database_comp.results_obj.last_run_utc_datetime_obj}",extra=self.extra_log_attributes)
-                    if handler_interface.database_comp.detected_results_obj is not None:
-                        logging.info( f"Detected Results Obj Summary: \n\tSchema: {handler_interface.database_comp.detected_results_df.schema}\n\tShape: {handler_interface.database_comp.detected_results_df.shape}\n\tLast_run_utc: {handler_interface.database_comp.detected_results_obj.last_run_utc_datetime_obj}",extra=self.extra_log_attributes)
-                if handler_process_result.details_to_update_payload is None:
-                    update_dict = dict(detection_id=self._det_def.detection_id, internal_only=True,
-                                       realtime_time_agg_json=dict(time_agg=self._det_def.time_aggregation,
-                                                                   time_agg_details_to_update=dict(
-                                                                       T_LAST_RUN_UTC=handler_interface.database_comp.new_last_run_utc_str,
-                                                                       PROCESS_DURATION=handler_interface.process_duration,
-                                                                       ROWS_INSERTED=handler_interface.database_comp.rows_inserted)
-                                                                   ))
-                    update_resp_nt = self.api_service.update_definition_data(
-                            url=f"{realtime_service_app.config.get('CONFIG_SERVICE_URL')}/detection",
-                            update_payload=update_dict)
-                elif len(handler_process_result.details_to_update_payload) >0:
-                    update_dict = dict(detection_id=self._det_def.detection_id
-                                           ,internal_only=True
-                                           ,realtime_time_agg_json=dict(time_agg=self._det_def.time_aggregation,
-                                                                         time_agg_details_to_update= handler_process_result.details_to_update_payload)
-                                           )
-                    update_resp_nt = self.api_service.update_definition_data(
-                            url=f"{realtime_service_app.config.get('CONFIG_SERVICE_URL')}/detection",
-                            update_payload=update_dict)
-                else:
-                    update_dict =dict(detection_id=self._det_def.detection_id
-                                      ,internal_only=True
-                                      ,realtime_time_agg_json=dict(time_agg=self._det_def.time_aggregation)
-                                      )
-                    update_resp_nt = run_response(False,None,None)
-                    if DynamicConfig.get_logging_detail_level() >= 1:
-                        logger.info(
-                            f"Processing completed but no updates to definition are required:",
+            time_agg_details_dict = handler_interface.update_details_dict
+            update_dict = dict(detection_id=self.det_def.detection_id, internal_only=True,
+                               realtime_time_agg_json=dict(time_agg=self.det_def.time_aggregation,
+                                                           time_agg_details_to_update=time_agg_details_dict
+                                                           ))
+            if DynamicConfig.get_logging_detail_level() >= 5:
+                logger.info(f"Attempting to update definition with the following payload: {update_dict}",
                             extra=self.extra_log_attributes)
-                    if not update_resp_nt.return_code:
-                        return run_response(False,None,None)
-
-                if DynamicConfig.get_logging_detail_level() >= 1:
-                    logger.info(
-                        f"Processing completed with the following details: {update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')}",
-                        extra=self.extra_log_attributes)
-                return_payload = update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update')
-                return_payload['time_aggregation'] = self._det_def.time_aggregation
-                return run_response(True,return_payload,None)
+            update_resp = self.api_service.update_definition_data(
+                url=f"{realtime_service_app.config.get('CONFIG_SERVICE_URL')}/detection",
+                update_payload=update_dict)
+            if update_resp.return_code:
+                return_payload = dict(time_aggregation=self.det_def.time_aggregation)
+                return_payload.update(update_dict.get('realtime_agg_json').get('time_agg_details_to_update'))
+                return return_payload
             else:
-                logger.info(f"Processing failed, no update attempted to definition", extra=self.extra_log_attributes)
+                logger.info(f"Detection Definition update failed with the following payload: {update_dict}",extra=self.extra_log_attributes)
         else:
             logger.info(
                 f"Incorrect/Invalid handler type `{self._det_def.realtime_methodology_detail_obj.handler_type}` "
@@ -138,4 +114,5 @@ class ProcessData(object):
                 f"handler type: {self._det_def.realtime_methodology_detail_obj.handler_type} which is not one of the register types of {methodology_factory.builder_types}")
             self.email_service.send_email(subject=email_subject, to_address=to_address, cc_address=cc_address,
                                           email_content=email_body)
-        return run_response(False,None,None)
+        return False
+

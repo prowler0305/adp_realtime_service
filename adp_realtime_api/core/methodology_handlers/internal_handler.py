@@ -5,7 +5,11 @@ from collections import namedtuple
 
 from typing import Optional
 
+from datetime import datetime as dt
+import pytz
 from flask import current_app as realtime_service_app
+
+from adp_realtime_api.constants import DATETIME_FORMAT
 from adp_realtime_api.core import ID_TIME_AGG_EXEC_FORMATTER, ID_TIME_AGG_FORMATTER
 from adp_realtime_api.core.connection_def_component import ConnectionDefinitionUtility
 from adp_realtime_api.core.detection_def_component import DetectionDefinitionUtility
@@ -25,6 +29,10 @@ logger.addHandler(handler)
 class InternalHandler(MethodHandlerAbstract):
     _extra_log_attributes = None
     _process_duration = None
+    _update_details_dict = dict()
+    _process_start_time=None
+    _database_comp = None
+    _det_def = None
     email_service = EmailServices()
 
     @classmethod
@@ -46,12 +54,24 @@ class InternalHandler(MethodHandlerAbstract):
             return None
 
     @property
+    def process_start_time(self) -> Optional[float]:
+        return self._process_start_time
+
+    @process_start_time.setter
+    def process_start_time(self, value):
+        self._process_start_time = value
+
+    @property
     def process_duration(self) -> Optional[float]:
         return self._process_duration
 
     @process_duration.setter
     def process_duration(self, value):
         self._process_duration = value
+
+    @property
+    def update_details_dict(self) -> dict:
+        return self._update_details_dict
 
     @classmethod
     def process_setup(cls, extra_log_attributes: Optional[dict]):
@@ -72,36 +92,25 @@ class InternalHandler(MethodHandlerAbstract):
         :param kwargs:
         :return:
         """
-        process_results_tuple = namedtuple("ProcessResults",["status","details_to_update_payload","extra"])
+        process_results_tuple = namedtuple("ProcessResults",["status", "extra"])
+        process_results = False
         if extra_log_attributes is None:
             extra_log_attributes = dict(detection_id=detection_def_comp.detection_id,
                                         time_aggregation=detection_def_comp.time_aggregation)
         self.process_setup(extra_log_attributes=extra_log_attributes)
-        setattr(self, "_database_comp", DatabaseUtility(detection=detection_def_comp, connection=conn_def_comp,
-                                                        extra_log_attributes=self.extra_log_attributes()))
-        setattr(self, "_det_def", detection_def_comp)
-        update_details_payload = None
-        process_start_time = time.time()
+        self._database_comp = DatabaseUtility(detection=detection_def_comp, connection=conn_def_comp,
+                                                        extra_log_attributes=self.extra_log_attributes())
+        self._det_def= detection_def_comp
+        self.process_start_time = time.time()
+        self.update_details_dict.update(dict(PIPELINE_LAST_ATTEMPT_START_TIME=dt.now(pytz.UTC).strftime(DATETIME_FORMAT)))
         if self._retrieve_source_data():
-            self.process_duration = time.time() - process_start_time
             if self._prep_source_for_processing():
-                self.process_duration = time.time() - process_start_time
                 if self._process_prepped_source_data():
-                    self.process_duration = time.time() - process_start_time
                     if self._prep_result_structure():
-                        self.process_duration = time.time() - process_start_time
-                        write_to_dest_results = self._write_to_destination()
-                        if write_to_dest_results.return_code:
-                            self.process_duration = time.time() - process_start_time
+                        process_results = self._write_to_destination()
+                        if process_results:
                             self._clean_up_expired()
-                            update_details_payload = dict(
-                                    T_LAST_RUN_UTC=self.database_comp.new_last_run_utc_str,
-                                    PROCESS_DURATION=time.time() - process_start_time,
-                                    ROWS_INSERTED = self.database_comp.rows_inserted
-                                )
-                            return process_results_tuple("True",update_details_payload,None)
-
-        return process_results_tuple("False",update_details_payload,None)
+        return process_results_tuple(process_results,None)
 
     def _retrieve_source_data(self, **kwargs) -> bool:
         """
@@ -116,15 +125,14 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-        if not self.database_comp.retrieve_via_polars():
-            if DynamicConfig.get_logging_detail_level() > 2:
-                logger.info(f"Retrieved no records. Shape: {self.database_comp.results_obj.original_source_shape}", extra=self.extra_log_attributes())
-                return False
-        if self.database_comp.results_obj.row_count>0:
-            self.database_comp.new_last_run_utc_dt = self.database_comp.results_obj.last_run_utc_datetime_obj
-            self.database_comp.rows_inserted=self.database_comp.results_obj.row_count
-            return True
-        return False
+        return_code =  self.database_comp.retrieve_via_polars()
+        self.update_details_dict.update(dict(FETCHED_RECORDS=self.database_comp.results_obj.row_count,
+                                             FETCH_DURATION=time.time() - self.process_start_time,
+                                             PROCESS_DURATION=time.time() - self.process_start_time,
+                                             PROCESS_STAGE=inspect.currentframe().f_code.co_name))
+        if DynamicConfig.get_logging_detail_level() > 4:
+                logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
+        return return_code
 
     def _prep_source_for_processing(self, **kwargs) -> bool:
         """
@@ -134,8 +142,14 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-
-        return self.database_comp.retrieve_related_bl_results()
+        return_code = self.database_comp.retrieve_related_bl_results()
+        self.update_details_dict.update(dict(RELATED_BASELINE_FETCHED_RECORDS=self.database_comp.related_baseline_results_obj.row_count,
+                                             RELATED_BASELINE_FETCH_DURATION=time.time() - self.process_start_time,
+                                             PROCESS_DURATION=time.time() - self.process_start_time,
+                                             PROCESS_STAGE=inspect.currentframe().f_code.co_name))
+        if DynamicConfig.get_logging_detail_level() > 4:
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
+        return return_code
 
     def _process_prepped_source_data(self, **kwargs) -> bool:
         """
@@ -145,7 +159,12 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-        return self.database_comp.join_rt_with_baseline()
+        return_code = self.database_comp.join_rt_with_baseline()
+        self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
+                                             PROCESS_STAGE=inspect.currentframe().f_code.co_name))
+        if DynamicConfig.get_logging_detail_level() > 4:
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
+        return return_code
 
     def _prep_result_structure(self, **kwargs) -> bool:
         """
@@ -163,6 +182,10 @@ class InternalHandler(MethodHandlerAbstract):
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
         # Validate dataframe has same columns as detected_results table
         validate_col_nt = self.database_comp.detected_results_obj.validate_columns()
+        self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
+                                             PROCESS_STAGE=inspect.currentframe().f_code.co_name))
+        if DynamicConfig.get_logging_detail_level() > 4:
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
         if not validate_col_nt.return_code:
             if validate_col_nt.missing_columns_set is not None:
                 logger.warning(f"Columns {validate_col_nt.missing_columns_set} are required to exist. Attempting "
@@ -183,6 +206,10 @@ class InternalHandler(MethodHandlerAbstract):
         self.database_comp.remove_duplicate_detected_results_before_write()
         self.database_comp.new_last_run_utc_dt = self.database_comp.detected_results_obj.last_run_utc_datetime_obj
         self.database_comp.rows_inserted = self.database_comp.detected_results_obj.row_count
+        self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
+                                             PROCESS_STAGE=inspect.currentframe().f_code.co_name))
+        if DynamicConfig.get_logging_detail_level() > 4:
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
         return True
 
 
@@ -197,6 +224,8 @@ class InternalHandler(MethodHandlerAbstract):
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
         cleaned_up = self.database_comp.detected_results_obj.clean_up_expired_baseline()
+        self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
+                                             PROCESS_STAGE=inspect.currentframe().f_code.co_name))
         if not cleaned_up:
             email_subject = f"Error Baseline Service | Failed to cleanup expired Baseline results for Detection ID: {self.det_def.detection_id}"
             to_address = DynamicConfig.get_platform_maintainers()
@@ -204,7 +233,6 @@ class InternalHandler(MethodHandlerAbstract):
                           f"Logging identification info: {self.extra_log_attributes()}.\n\n"
                           f"POD NAME that Generated Email: {realtime_service_app.config.get('POD_HOSTNAME')}")
             self.email_service.send_email(subject=email_subject, to_address=to_address, email_content=email_body)
-
         return cleaned_up
 
     def _write_to_destination(self, **kwargs):
@@ -216,8 +244,19 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-
-        return self.database_comp.write_out_results(writable_data=self.database_comp.detected_results_obj.writable_source_data)
+        self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
+                                     PROCESS_STAGE=inspect.currentframe().f_code.co_name))
+        write_results = self.database_comp.write_out_results(writable_data=self.database_comp.detected_results_obj.writable_source_data)
+        if write_results.return_code:
+            if isinstance(write_results.write_detail_metadata, dict):
+                self.update_details_dict.update(write_results.write_detail_metadata)
+            self.update_details_dict.update(dict(
+                T_LAST_RUN_UTC=self.database_comp.detected_results_obj.last_run_utc_str_format,
+                PROCESS_DURATION=time.time() - self.process_start_time,
+                PROCESS_STAGE=inspect.currentframe().f_code.co_name,
+                ROWS_TO_INSERT=self.database_comp.detected_results_obj.row_count,
+                PIPELINE_LAST_SUCCESSFUL_COMPLETION_TIME=dt.now(pytz.UTC).strftime(DATETIME_FORMAT)))
+        return write_results.return_code
 
 
 class InternalService(object):
