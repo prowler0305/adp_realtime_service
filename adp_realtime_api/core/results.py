@@ -265,8 +265,9 @@ class ResultsPolars(ResultsBase):
         :param column_name: Name of the column of data to perform the min() method on.
         :return:
         """
-        if column_name in self.original_source_data_columns_as_set:
+        if column_name in self.original_source_data_columns_as_set and self.original_source_data.height>0:
             return self.original_source_data.select(column_name).min().item(0, 0)
+        return None
 
     def max_val(self, column_name: str) -> Any:
         """
@@ -275,8 +276,9 @@ class ResultsPolars(ResultsBase):
         :param column_name: Name of the column of data to perform the max() method on.
         :return:
         """
-        if column_name in self.original_source_data_columns_as_set:
+        if column_name in self.original_source_data_columns_as_set and self.original_source_data.height>0:
             return self.original_source_data.select(column_name).max().item(0, 0)
+        return None
 
     @property
     def original_df(self) -> Optional[frame.DataFrame]:

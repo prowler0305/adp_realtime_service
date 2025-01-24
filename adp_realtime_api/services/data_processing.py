@@ -97,7 +97,7 @@ class ProcessData(object):
                 update_payload=update_dict)
             if update_resp.return_code:
                 return_payload = dict(time_aggregation=self.det_def.time_aggregation)
-                return_payload.update(update_dict.get('realtime_agg_json').get('time_agg_details_to_update'))
+                return_payload.update(update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update'))
                 return return_payload
             else:
                 logger.info(f"Detection Definition update failed with the following payload: {update_dict}",extra=self.extra_log_attributes)

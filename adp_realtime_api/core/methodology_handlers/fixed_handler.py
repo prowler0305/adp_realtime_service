@@ -37,7 +37,7 @@ class FixedHandler(MethodHandlerAbstract):
 
     @classmethod
     def extra_log_attributes(cls) -> dict:
-        return None if cls._extra_log_attributes is None else cls._extra_log_attributes()
+        return None if cls._extra_log_attributes is None else cls._extra_log_attributes
 
     @property
     def database_comp(self) -> Optional[DatabaseUtility]:
