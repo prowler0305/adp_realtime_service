@@ -30,7 +30,7 @@ class DetectionDefinitionUtility(object):
         self._baseline_methodology_obj, self._realtime_methodology_obj = self.__add_methodology_data()
 
     @property
-    def definition_data(self) -> Union[MappingProxyType,None,dict]:
+    def definition_data(self) -> Union[MappingProxyType, None, dict]:
         return self._definition_data
 
     @definition_data.setter
@@ -248,17 +248,22 @@ class DetectionDefinitionUtility(object):
         meth_obj = dict(baseline=None, realtime=None)
         for meth_type in meth_obj.keys():
             if getattr(self, f"{meth_type}_methodology_detail") is not None:
-                meth_obj[meth_type] = MethodologyTypeUtility(methodology_data=getattr(self, f"{meth_type}_methodology_detail"))
+                meth_obj[meth_type] = MethodologyTypeUtility(
+                    methodology_data=getattr(self, f"{meth_type}_methodology_detail"))
             else:
                 if getattr(self, f"{meth_type}_methodology_id") is not None:
                     resp_api_tuple = self._api_service.get_definition_data(
                         url=f"{realtime_service_app.config.get('CONFIG_SERVICE_URL')}/{meth_type}_methodology/{getattr(self, f'{meth_type}_methodology_id')}")
                     if resp_api_tuple.return_code:
-                        meth_obj[meth_type] = MethodologyTypeUtility(methodology_data=resp_api_tuple.resp_dict.get("items")[0])
+                        meth_obj[meth_type] = MethodologyTypeUtility(
+                            methodology_data=resp_api_tuple.resp_dict.get("items")[0])
                     else:
-                        logger.error(f"Detection Definition could not retrieve data for {meth_type} methodology id {getattr(self, f'{meth_type}_methodology_id')}", extra=self.extra_log_attributes)
+                        logger.error(
+                            f"Detection Definition could not retrieve data for {meth_type} methodology id {getattr(self, f'{meth_type}_methodology_id')}",
+                            extra=self.extra_log_attributes)
                 else:
-                    logger.error(f"Detection Definition is missing a {meth_type} methodology id.", extra=self.extra_log_attributes)
+                    logger.error(f"Detection Definition is missing a {meth_type} methodology id.",
+                                 extra=self.extra_log_attributes)
 
         return meth_obj.get("baseline"), meth_obj.get("realtime")
 

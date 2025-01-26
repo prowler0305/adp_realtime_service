@@ -70,6 +70,8 @@ class InternalHandler(MethodHandlerAbstract):
 
     @property
     def update_details_dict(self) -> dict:
+        if not hasattr(self,'_update_details_dict'):
+            setattr(self,'_update_details_dict',dict())
         return self._update_details_dict
 
     @property
@@ -124,8 +126,6 @@ class InternalHandler(MethodHandlerAbstract):
                 if self._process_prepped_source_data():
                     if self._prep_result_structure():
                         process_results = self._write_to_destination()
-                        if process_results:
-                            self._clean_up_expired()
         return process_results_tuple(process_results, None)
 
     def _retrieve_source_data(self, **kwargs) -> bool:

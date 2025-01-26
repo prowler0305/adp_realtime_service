@@ -29,7 +29,6 @@ logger.addHandler(handler)
 class FixedHandler(MethodHandlerAbstract):
     _extra_log_attributes = None
     _process_duration = None
-    _update_details_dict = dict()
     _process_start_time = None
     _database_comp = None
     _det_def = None
@@ -71,7 +70,11 @@ class FixedHandler(MethodHandlerAbstract):
 
     @property
     def update_details_dict(self) -> dict:
-        return self._update_details_dict
+        try:
+            return self._update_details_dict
+        except AttributeError:
+            setattr(self,'_update_details_dict',dict())
+            return self._update_details_dict
 
     @property
     def cleared_to_cleanup(self) -> bool:
@@ -117,6 +120,7 @@ class FixedHandler(MethodHandlerAbstract):
         self._database_comp = DatabaseUtility(detection=detection_def_comp, connection=conn_def_comp,
                                               extra_log_attributes=self.extra_log_attributes())
         self._det_def = detection_def_comp
+        setattr(self,'_update_details_dict',dict())
         self.process_start_time = time.time()
         self.update_details_dict.update(
             dict(PIPELINE_LAST_ATTEMPT_START_TIME=dt.now(pytz.UTC).strftime(DATETIME_FORMAT)))

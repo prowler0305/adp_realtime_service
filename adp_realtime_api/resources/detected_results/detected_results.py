@@ -161,7 +161,7 @@ class AdpDetectedResults(Resource):
         if not process_data_results:
             logger.info("Unsuccessful Completion of realtime results processing.", extra=self.extra_log_attributes)
             response = make_response(dict(message="Realtime processing did not complete successfully"))
-            response.status_code=500
+            response.status_code=518
             return response
         logger.info("Successful Completion of realtime results processing.", extra=self.extra_log_attributes)
         return jsonify(RealtimeResultPostSchema().dump(process_data_results))
