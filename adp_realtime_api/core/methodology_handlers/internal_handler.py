@@ -29,7 +29,6 @@ logger.addHandler(handler)
 class InternalHandler(MethodHandlerAbstract):
     _extra_log_attributes = None
     _process_duration = None
-    _update_details_dict = dict()
     _process_start_time = None
     _database_comp = None
     _det_def = None
@@ -72,6 +71,22 @@ class InternalHandler(MethodHandlerAbstract):
     @property
     def update_details_dict(self) -> dict:
         return self._update_details_dict
+
+    @property
+    def cleared_to_cleanup(self) -> bool:
+        try:
+            return self._cleared_to_cleanup
+        except AttributeError:
+            return False
+
+    @cleared_to_cleanup.setter
+    def cleared_to_cleanup(self, value):
+        setattr(self, '_cleared_to_cleanup', value)
+
+    @property
+    def clean_up_expired(self) -> bool:
+        if self.cleared_to_cleanup:
+            return self._clean_up_expired()
 
     @classmethod
     def process_setup(cls, extra_log_attributes: Optional[dict]):

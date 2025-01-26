@@ -71,13 +71,14 @@ class ProcessData(object):
     def conn_def(self):
         return self._conn_def
 
-    def run_realtime(self, **kwargs) -> Union[bool,dict]:
+    def run_realtime(self, **kwargs) -> namedtuple:
         """
         Controls the workflow of retrieving, creating, and writing out realtime results.
 
         :return: False or dict with results to display
         """
         # figure out what kind of methodology type do we have (internal or external(i.e.prophet, arima))
+        run_return = namedtuple("RunReturnNamedTuple", ["return_code","success_payload","failed_payload"])
         if self.det_def.realtime_methodology_detail_obj.has_handler and self.det_def.realtime_methodology_detail_obj.handler_type is not None:
             # calls and receives (i.e. save into a variable) the factory instance output with the identification type
             handler_interface = methodology_factory.get(self.det_def.realtime_methodology_detail_obj.handler_type)
@@ -96,11 +97,13 @@ class ProcessData(object):
                 url=f"{realtime_service_app.config.get('CONFIG_SERVICE_URL')}/detection",
                 update_payload=update_dict)
             if update_resp.return_code:
-                return_payload = dict(time_aggregation=self.det_def.time_aggregation)
-                return_payload.update(update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update'))
-                return return_payload
+                handler_interface.cleared_to_cleanup=True
+                handler_interface.clean_up_expired()
+                time_agg_details_dict['time_aggregation'] = self.det_def.time_aggregation
+                return run_return(True,time_agg_details_dict,None)
             else:
-                logger.info(f"Detection Definition update failed with the following payload: {update_dict}",extra=self.extra_log_attributes)
+                logger.info(f"Detection Definition update failed with the following payload: {update_dict}, and the following failure payload: {update_resp.resp_dict}",extra=self.extra_log_attributes)
+                return run_return(False,None,update_resp.resp_dict)
         else:
             logger.info(
                 f"Incorrect/Invalid handler type `{self._det_def.realtime_methodology_detail_obj.handler_type}` "
@@ -114,5 +117,5 @@ class ProcessData(object):
                 f"handler type: {self._det_def.realtime_methodology_detail_obj.handler_type} which is not one of the register types of {methodology_factory.builder_types}")
             self.email_service.send_email(subject=email_subject, to_address=to_address, cc_address=cc_address,
                                           email_content=email_body)
-        return False
+        return run_return(False,None,email_body)
 

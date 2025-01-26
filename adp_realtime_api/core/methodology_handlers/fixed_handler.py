@@ -73,6 +73,22 @@ class FixedHandler(MethodHandlerAbstract):
     def update_details_dict(self) -> dict:
         return self._update_details_dict
 
+    @property
+    def cleared_to_cleanup(self) -> bool:
+        try:
+            return self._cleared_to_cleanup
+        except AttributeError:
+            return False
+
+    @cleared_to_cleanup.setter
+    def cleared_to_cleanup(self, value):
+        setattr(self, '_cleared_to_cleanup', value)
+
+    @property
+    def clean_up_expired(self) -> bool:
+        if self.cleared_to_cleanup:
+            return self._clean_up_expired()
+
     @classmethod
     def process_setup(cls, extra_log_attributes: Optional[dict]):
         if isinstance(extra_log_attributes, dict):
@@ -83,7 +99,7 @@ class FixedHandler(MethodHandlerAbstract):
             logger.info(msg=f"In the {cls.__name__} process method", extra=cls.extra_log_attributes())
 
     def process(self, detection_def_comp: DetectionDefinitionUtility, conn_def_comp: ConnectionDefinitionUtility,
-                extra_log_attributes: Optional[dict] = None, **kwargs):
+                extra_log_attributes: Optional[dict] = None, **kwargs) -> namedtuple:
         """
 
             :param detection_def_comp:
@@ -250,7 +266,8 @@ class FixedHandler(MethodHandlerAbstract):
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
         self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
                                              PROCESS_STAGE=inspect.currentframe().f_code.co_name))
-        write_results = self.database_comp.write_out_results(writable_data=self.database_comp.detected_results_obj.writable_source_data)
+        write_results = self.database_comp.write_out_results(
+            writable_data=self.database_comp.detected_results_obj.writable_source_data)
         if write_results.return_code:
             if isinstance(write_results.write_detail_metadata, dict):
                 self.update_details_dict.update(write_results.write_detail_metadata)
