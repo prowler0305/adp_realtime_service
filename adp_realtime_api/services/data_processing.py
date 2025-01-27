@@ -104,7 +104,7 @@ class ProcessData(object):
                 update_payload=update_dict)
             if update_resp_nt.return_code:
                 handler_interface.cleared_to_cleanup = realtime_service_app.config.get("SECRET_KEY")
-                handler_interface.clean_up_expired()
+                _ = handler_interface.clean_up_expired
             handler_interface.update_details_dict["time_aggregation"] = self.det_def.time_aggregation
             return_tuple = run_realtime_return_tuple(True, update_resp_nt.api_resp, handler_interface.update_details_dict)
         else:
