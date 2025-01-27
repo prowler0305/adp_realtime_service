@@ -25,6 +25,7 @@ class RealtimeResultPostSchema(Schema):
     T_LAST_RUN_UTC = fields.String(dump_only=True)
     PROCESS_DURATION = fields.Number(dump_only=True)
     ROWS_INSERTED = fields.Number(dump_only=True)
+    config_service_error = fields.Boolean(dump_only=True)
 
 
 class DetectedResultsPaginationSchema(PaginationSchema):

@@ -14,6 +14,7 @@ from adp_realtime_api.core import ID_TIME_AGG_EXEC_FORMATTER, ID_TIME_AGG_FORMAT
 from adp_realtime_api.core.connection_def_component import ConnectionDefinitionUtility
 from adp_realtime_api.core.detection_def_component import DetectionDefinitionUtility
 from adp_realtime_api.core.methodology_handlers.handler_abstract import MethodHandlerAbstract
+from adp_realtime_api.resources.errors import InternalServerError
 from adp_realtime_api.services.database import DatabaseUtility
 from adp_realtime_api.services.email import EmailServices
 from dynamic_config import DynamicConfig
@@ -27,29 +28,33 @@ logger.addHandler(handler)
 
 
 class InternalHandler(MethodHandlerAbstract):
-    _extra_log_attributes = None
-    _process_duration = None
-    _update_details_dict = dict()
-    _process_start_time = None
-    _database_comp = None
-    _det_def = None
     email_service = EmailServices()
 
-    @classmethod
-    def extra_log_attributes(cls):
-        return None if cls._extra_log_attributes is None else cls._extra_log_attributes
+    def __init__(self, detection_def_comp: DetectionDefinitionUtility, conn_def_comp: ConnectionDefinitionUtility,
+                 extra_log_attributes: dict):
+        super().__init__(detection_def_comp, conn_def_comp, extra_log_attributes)
+        self.__process_setup()
+        self._process_duration = None
+        self._update_details_dict = dict()
+        self._process_start_time = None
+        self._cleared_to_cleanup = ""
+
+    @property
+    def det_def(self) -> DetectionDefinitionUtility:
+        return self._det_def
+
+    @property
+    def conn_def(self):
+        return self._conn_def
+
+    @property
+    def extra_log_attributes(self):
+        return None if self._extra_log_attributes is None else self._extra_log_attributes
 
     @property
     def database_comp(self) -> Optional[DatabaseUtility]:
         try:
             return self._database_comp
-        except AttributeError:
-            return None
-
-    @property
-    def det_def(self) -> Optional[DetectionDefinitionUtility]:
-        try:
-            return self._det_def
         except AttributeError:
             return None
 
@@ -73,34 +78,35 @@ class InternalHandler(MethodHandlerAbstract):
     def update_details_dict(self) -> dict:
         return self._update_details_dict
 
-    @classmethod
-    def process_setup(cls, extra_log_attributes: Optional[dict]):
-        if isinstance(extra_log_attributes, dict):
-            if extra_log_attributes.get("execution_key"):
-                setattr(cls, "_extra_log_attributes", extra_log_attributes)
-                handler.setFormatter(logging.Formatter(ID_TIME_AGG_EXEC_FORMATTER))
-        if DynamicConfig.get_logging_detail_level() >= 2:
-            logger.info(msg=f"In the {cls.__name__} process method", extra=cls.extra_log_attributes())
+    @property
+    def cleared_to_cleanup(self) -> bool:
+        return self._cleared_to_cleanup == realtime_service_app.config.get("SECRET_KEY")
 
-    def process(self, detection_def_comp: DetectionDefinitionUtility, conn_def_comp: ConnectionDefinitionUtility,
-                extra_log_attributes: Optional[dict] = None, **kwargs):
+    @cleared_to_cleanup.setter
+    def cleared_to_cleanup(self, value: str):
+        self._cleared_to_cleanup = value
+
+    @property
+    def clean_up_expired(self):
+        return self._clean_up_expired()
+
+    def __process_setup(self):
+        if isinstance(self.extra_log_attributes, dict):
+            self._extra_log_attributes.update(dict(detection_id=self.det_def.detection_id,
+                                                   time_agregation=self.det_def.time_aggregation))
+            if self._extra_log_attributes.get("execution_key"):
+                handler.setFormatter(logging.Formatter(ID_TIME_AGG_EXEC_FORMATTER))
+
+    def process(self, **kwargs):
         """
 
-        :param detection_def_comp:
-        :param conn_def_comp:
-        :param extra_log_attributes:
         :param kwargs:
         :return:
         """
         process_results_tuple = namedtuple("ProcessResults", ["status", "extra"])
         process_results = False
-        if extra_log_attributes is None:
-            extra_log_attributes = dict(detection_id=detection_def_comp.detection_id,
-                                        time_aggregation=detection_def_comp.time_aggregation)
-        self.process_setup(extra_log_attributes=extra_log_attributes)
-        self._database_comp = DatabaseUtility(detection=detection_def_comp, connection=conn_def_comp,
-                                              extra_log_attributes=self.extra_log_attributes())
-        self._det_def = detection_def_comp
+        setattr(self, "_database_comp", DatabaseUtility(detection=self.det_def, connection=self.conn_def,
+                                                        extra_log_attributes=self.extra_log_attributes))
         self.process_start_time = time.time()
         self.update_details_dict.update(
             dict(PIPELINE_LAST_ATTEMPT_START_TIME=dt.now(pytz.UTC).strftime(DATETIME_FORMAT)))
@@ -125,14 +131,14 @@ class InternalHandler(MethodHandlerAbstract):
         :return: True/False
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
-            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
+            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes)
         return_code = self.database_comp.retrieve_via_polars()
         self.update_details_dict.update(dict(FETCHED_RECORDS=self.database_comp.results_obj.row_count,
                                              FETCH_DURATION=time.time() - self.process_start_time,
                                              PROCESS_DURATION=time.time() - self.process_start_time,
                                              PROCESS_STAGE=inspect.currentframe().f_code.co_name))
         if DynamicConfig.get_logging_detail_level() >= 4:
-            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes)
         return return_code
 
     def _prep_source_for_processing(self, **kwargs) -> bool:
@@ -142,7 +148,7 @@ class InternalHandler(MethodHandlerAbstract):
         :return: True/False
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
-            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
+            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes)
         return_code = self.database_comp.retrieve_related_bl_results()
         self.update_details_dict.update(
             dict(
@@ -151,7 +157,7 @@ class InternalHandler(MethodHandlerAbstract):
                 PROCESS_DURATION=time.time() - self.process_start_time,
                 PROCESS_STAGE=inspect.currentframe().f_code.co_name))
         if DynamicConfig.get_logging_detail_level() >= 4:
-            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes)
         return return_code
 
     def _process_prepped_source_data(self, **kwargs) -> bool:
@@ -161,12 +167,12 @@ class InternalHandler(MethodHandlerAbstract):
         :return: True/False
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
-            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
+            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes)
         return_code = self.database_comp.join_rt_with_baseline()
         self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
                                              PROCESS_STAGE=inspect.currentframe().f_code.co_name))
         if DynamicConfig.get_logging_detail_level() >= 4:
-            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes)
         return return_code
 
     def _prep_result_structure(self, **kwargs) -> bool:
@@ -182,29 +188,29 @@ class InternalHandler(MethodHandlerAbstract):
         :return: True/False
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
-            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
+            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes)
         # Validate dataframe has same columns as detected_results table
         validate_col_nt = self.database_comp.detected_results_obj.validate_columns()
         self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
                                              PROCESS_STAGE=inspect.currentframe().f_code.co_name))
         if DynamicConfig.get_logging_detail_level() >= 4:
-            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes)
         if not validate_col_nt.return_code:
             if validate_col_nt.missing_columns_set is not None:
                 logger.warning(f"Columns {validate_col_nt.missing_columns_set} are required to exist. Attempting "
                                f"to add any columns that are allowed to be nullable.",
-                               extra=self.extra_log_attributes())
+                               extra=self.extra_log_attributes)
             add_cols_nt = self.database_comp.detected_results_obj.add_missing_columns(
                 missing_columns=validate_col_nt.missing_columns_set)
             if not add_cols_nt.return_code:
                 logger.warning(f"The following columns are essential {add_cols_nt.essential_columns_list}, and can "
-                               f"not be null. Repair Methodology Template.", extra=self.extra_log_attributes())
+                               f"not be null. Repair Methodology Template.", extra=self.extra_log_attributes)
                 return False
 
             if validate_col_nt.extra_column_set is not None:
                 logger.warning(
                     f"Source data columns does not match Detected_Results table columns, result set has columns "
-                    f"{validate_col_nt.extra_column_set} which will be truncated.", extra=self.extra_log_attributes())
+                    f"{validate_col_nt.extra_column_set} which will be truncated.", extra=self.extra_log_attributes)
                 self.database_comp.detected_results_obj.truncate_result_set()
         self.database_comp.remove_duplicate_detected_results_before_write()
         self.database_comp.new_last_run_utc_dt = self.database_comp.detected_results_obj.last_run_utc_datetime_obj
@@ -212,7 +218,7 @@ class InternalHandler(MethodHandlerAbstract):
         self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
                                              PROCESS_STAGE=inspect.currentframe().f_code.co_name))
         if DynamicConfig.get_logging_detail_level() >= 4:
-            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes)
         return True
 
     def _clean_up_expired(self, **kwargs) -> bool:
@@ -223,18 +229,22 @@ class InternalHandler(MethodHandlerAbstract):
         :param kwargs:
         :return: True/False
         """
+        cleaned_up = False
         if DynamicConfig.get_logging_detail_level() >= 2:
-            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
-        cleaned_up = self.database_comp.detected_results_obj.clean_up_expired_baseline()
-        self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
-                                             PROCESS_STAGE=inspect.currentframe().f_code.co_name))
-        if not cleaned_up:
-            email_subject = f"Error Baseline Service | Failed to cleanup expired Baseline results for Detection ID: {self.det_def.detection_id}"
-            to_address = DynamicConfig.get_platform_maintainers()
-            email_body = (f"Check the logs for additional information.\n\n"
-                          f"Logging identification info: {self.extra_log_attributes()}.\n\n"
-                          f"POD NAME that Generated Email: {realtime_service_app.config.get('POD_HOSTNAME')}")
-            self.email_service.send_email(subject=email_subject, to_address=to_address, email_content=email_body)
+            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes)
+        if self.cleared_to_cleanup:
+            cleaned_up = self.database_comp.detected_results_obj.clean_up_expired_baseline()
+            self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
+                                                 PROCESS_STAGE=inspect.currentframe().f_code.co_name))
+            if not cleaned_up:
+                email_subject = f"Error Baseline Service | Failed to cleanup expired Baseline results for Detection ID: {self.det_def.detection_id}"
+                to_address = DynamicConfig.get_platform_maintainers()
+                email_body = (f"Check the logs for additional information.\n\n"
+                              f"Logging identification info: {self.extra_log_attributes}.\n\n"
+                              f"POD NAME that Generated Email: {realtime_service_app.config.get('POD_HOSTNAME')}")
+                self.email_service.send_email(subject=email_subject, to_address=to_address, email_content=email_body)
+                logger.error(email_subject, extra=self.extra_log_attributes)
+        logger.info(f"Clean Up Finished. Current update details: {self.update_details_dict}", extra=self.extra_log_attributes)
         return cleaned_up
 
     def _write_to_destination(self, **kwargs):
@@ -245,7 +255,7 @@ class InternalHandler(MethodHandlerAbstract):
         :return: True/False
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
-            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes())
+            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes)
         self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
                                              PROCESS_STAGE=inspect.currentframe().f_code.co_name))
         write_results = self.database_comp.write_out_results(
@@ -260,7 +270,7 @@ class InternalHandler(MethodHandlerAbstract):
                 ROWS_TO_INSERT=self.database_comp.detected_results_obj.row_count,
                 PIPELINE_LAST_SUCCESSFUL_COMPLETION_TIME=dt.now(pytz.UTC).strftime(DATETIME_FORMAT)))
         if DynamicConfig.get_logging_detail_level() >= 4:
-            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes())
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes)
         return write_results.return_code
 
 
@@ -270,6 +280,8 @@ class InternalService(object):
     """
 
     def __call__(self, **kwargs):
-        if DynamicConfig.get_logging_detail_level() >= 1:
-            realtime_service_app.logger.info(f"Created instance of {repr(InternalHandler)}")
-        return InternalHandler()
+        if kwargs.get("detection_def_comp") is None or kwargs.get("conn_def_comp") is None or kwargs.get("extra_log_attributes") is None:
+            realtime_service_app.logger.error(f"Missing one or more required parameters to create service {repr(InternalHandler)}. Keys provided: {kwargs.keys()}")
+            raise InternalServerError
+        realtime_service_app.logger.info(f"Created instance of {repr(InternalHandler)}")
+        return InternalHandler(**kwargs)

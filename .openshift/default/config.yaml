@@ -5,7 +5,7 @@ data:
       "platform_maintainers": ["Andrew.Spear@uscellular.com", "Brent.Amos@uscellular.com"],
       "config_debug": "False",
       "logging_level": "INFO",
-      "logging_detail_level": "0"
+      "logging_detail_level": "2"
     }
 
 kind: ConfigMap

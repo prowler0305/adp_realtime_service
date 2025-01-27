@@ -25,6 +25,10 @@ class MissingConfigurationError(HTTPException):
     pass
 
 
+class IncorrectHandlerTypeError(HTTPException):
+    pass
+
+
 errors = {
     "InternalServerError": {
         "message": "An internal error has occurred.",
@@ -45,6 +49,10 @@ errors = {
     "MissingConfigurationError": {
         "message": "The detection definition indicated is missing configuration data.",
         "status": 520
+    },
+    "IncorrectHandlerTypeError": {
+        "message": "The methodology definitions handler type is either missing or not configured correctly.",
+        "status": 521
     }
 }
 

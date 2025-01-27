@@ -1,15 +1,34 @@
 from abc import ABCMeta, abstractmethod
 try:
-    from typing import Literal
+    from typing import Literal, Optional
 except ImportError:
     from typing_extensions import Literal
 
 
 class MethodHandlerAbstract(metaclass=ABCMeta):
+    def __init__(self, detection_def_comp: Literal["DetectionDefinitionUtility"],
+                 conn_def_comp: Literal["ConnectionDefinitionUtility"], extra_log_attributes: dict):
+        self._det_def = detection_def_comp
+        self._conn_def = conn_def_comp
+        self._extra_log_attributes = extra_log_attributes
+
+    @property
+    @abstractmethod
+    def det_def(self) -> Optional[Literal["DetectionDefinitionUtility"]]:
+        pass
+
+    @property
+    @abstractmethod
+    def conn_def(self) -> Optional[Literal["ConnectionDefinitionUtility"]]:
+        pass
+
+    @property
+    @abstractmethod
+    def extra_log_attributes(self):
+        pass
 
     @abstractmethod
-    def process(self, detection_def_comp: Literal["DetectionDefinitionUtility"],
-                conn_def_comp: Literal["ConnectionDefinitionUtility"], extra_log_attributes: dict, **kwargs):
+    def process(self, **kwargs):
         pass
 
     @abstractmethod

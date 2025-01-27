@@ -3,6 +3,7 @@ import secrets
 from string import ascii_uppercase, digits, ascii_lowercase
 from typing import Optional
 
+import requests
 from flask import Response, jsonify, current_app as realtime_service_app, request, make_response
 from flask_restful import Resource
 from sqlalchemy import desc
@@ -158,10 +159,13 @@ class AdpDetectedResults(Resource):
                                    extra_log_attributes=self.extra_log_attributes, execution_key=self.execution_key)
         # Wrap in True/False check and return appropriate response object and log if necessary
         process_data_results = process_data.run_realtime()
-        if not process_data_results:
-            logger.info("Unsuccessful Completion of realtime results processing.", extra=self.extra_log_attributes)
-            response = make_response(dict(message="Realtime processing did not complete successfully"))
-            response.status_code=500
-            return response
+        if process_data_results.return_code:
+            if process_data_results.api_resp.status_code == requests.codes.ok:
+                response = make_response(jsonify(RealtimeResultPostSchema().dump(process_data_results.update_details_dict)))
+            else:
+                process_data_results.update_details_dict["config_service_error"] = True
+                response = make_response(jsonify(RealtimeResultPostSchema().dump(process_data_results.update_details_dict)), 522)
+        else:
+            raise InternalServerError
         logger.info("Successful Completion of realtime results processing.", extra=self.extra_log_attributes)
-        return jsonify(RealtimeResultPostSchema().dump(process_data_results))
+        return response

@@ -10,6 +10,7 @@ from adp_realtime_api.core.methodology_handlers.fixed_handler import FixedServic
 from adp_realtime_api.core.methodology_handlers.fixed_via_api_handler import FixedViaApiService
 from adp_realtime_api.core.methodology_handlers.internal_handler import InternalService
 from adp_realtime_api.core.methodology_handlers.internal_via_api_handler import InternalViaApiService
+from adp_realtime_api.resources.errors import IncorrectHandlerTypeError
 from adp_realtime_api.services.api_service import ApiServices
 from adp_realtime_api.services.email import EmailServices
 from dynamic_config import DynamicConfig
@@ -71,36 +72,41 @@ class ProcessData(object):
     def conn_def(self):
         return self._conn_def
 
-    def run_realtime(self, **kwargs) -> Union[bool,dict]:
+    @property
+    def common_args(self) -> dict:
+        return dict(detection_def_comp=self.det_def, conn_def_comp=self.conn_def,
+                    extra_log_attributes=self.extra_log_attributes)
+
+    def run_realtime(self, **kwargs) -> namedtuple:
         """
         Controls the workflow of retrieving, creating, and writing out realtime results.
 
         :return: False or dict with results to display
         """
+        run_realtime_return_tuple = namedtuple("RunBaselineResults", ["return_code", "api_resp", "update_details_dict"])
+        return_tuple = run_realtime_return_tuple(False, None, None)
+
         # figure out what kind of methodology type do we have (internal or external(i.e.prophet, arima))
         if self.det_def.realtime_methodology_detail_obj.has_handler and self.det_def.realtime_methodology_detail_obj.handler_type is not None:
             # calls and receives (i.e. save into a variable) the factory instance output with the identification type
-            handler_interface = methodology_factory.get(self.det_def.realtime_methodology_detail_obj.handler_type)
+            handler_interface = methodology_factory.get(self.det_def.realtime_methodology_detail_obj.handler_type, **self.common_args)
             # calls that product of the factories (i.e. the class instance returned) process()
-            handler_process_result = handler_interface.process(detection_def_comp=self.det_def, conn_def_comp=self.conn_def,
-                                                              extra_log_attributes=self.extra_log_attributes)
-            time_agg_details_dict = handler_interface.update_details_dict
+            handler_process_result = handler_interface.process()
             update_dict = dict(detection_id=self.det_def.detection_id, internal_only=True,
                                realtime_time_agg_json=dict(time_agg=self.det_def.time_aggregation,
-                                                           time_agg_details_to_update=time_agg_details_dict
+                                                           time_agg_details_to_update=handler_interface.update_details_dict
                                                            ))
             if DynamicConfig.get_logging_detail_level() >= 5:
                 logger.info(f"Attempting to update definition with the following payload: {update_dict}",
                             extra=self.extra_log_attributes)
-            update_resp = self.api_service.update_definition_data(
+            update_resp_nt = self.api_service.update_definition_data(
                 url=f"{realtime_service_app.config.get('CONFIG_SERVICE_URL')}/detection",
                 update_payload=update_dict)
-            if update_resp.return_code:
-                return_payload = dict(time_aggregation=self.det_def.time_aggregation)
-                return_payload.update(update_dict.get('realtime_time_agg_json').get('time_agg_details_to_update'))
-                return return_payload
-            else:
-                logger.info(f"Detection Definition update failed with the following payload: {update_dict}",extra=self.extra_log_attributes)
+            if update_resp_nt.return_code:
+                handler_interface.cleared_to_cleanup = realtime_service_app.config.get("SECRET_KEY")
+                handler_interface.clean_up_expired()
+            handler_interface.update_details_dict["time_aggregation"] = self.det_def.time_aggregation
+            return_tuple = run_realtime_return_tuple(True, update_resp_nt.api_resp, handler_interface.update_details_dict)
         else:
             logger.info(
                 f"Incorrect/Invalid handler type `{self._det_def.realtime_methodology_detail_obj.handler_type}` "
@@ -114,5 +120,6 @@ class ProcessData(object):
                 f"handler type: {self._det_def.realtime_methodology_detail_obj.handler_type} which is not one of the register types of {methodology_factory.builder_types}")
             self.email_service.send_email(subject=email_subject, to_address=to_address, cc_address=cc_address,
                                           email_content=email_body)
-        return False
+            raise IncorrectHandlerTypeError
+        return return_tuple
 
