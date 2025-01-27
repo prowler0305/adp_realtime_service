@@ -158,10 +158,10 @@ class AdpDetectedResults(Resource):
                                    extra_log_attributes=self.extra_log_attributes, execution_key=self.execution_key)
         # Wrap in True/False check and return appropriate response object and log if necessary
         process_data_results = process_data.run_realtime()
-        if not process_data_results:
+        if not process_data_results.return_code:
             logger.info("Unsuccessful Completion of realtime results processing.", extra=self.extra_log_attributes)
-            response = make_response(dict(message="Realtime processing did not complete successfully"))
+            response = make_response(dict(message=f"Realtime processing did not complete successfully, {process_data_results.failed_payload}"))
             response.status_code=518
             return response
         logger.info("Successful Completion of realtime results processing.", extra=self.extra_log_attributes)
-        return jsonify(RealtimeResultPostSchema().dump(process_data_results))
+        return jsonify(RealtimeResultPostSchema().dump(process_data_results.success_payload))

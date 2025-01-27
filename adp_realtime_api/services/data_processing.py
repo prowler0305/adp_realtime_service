@@ -98,7 +98,6 @@ class ProcessData(object):
                 update_payload=update_dict)
             if update_resp.return_code:
                 handler_interface.cleared_to_cleanup=True
-                handler_interface.clean_up_expired()
                 time_agg_details_dict['time_aggregation'] = self.det_def.time_aggregation
                 return run_return(True,time_agg_details_dict,None)
             else:

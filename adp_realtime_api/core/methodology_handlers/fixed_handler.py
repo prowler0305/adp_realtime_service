@@ -84,13 +84,10 @@ class FixedHandler(MethodHandlerAbstract):
             return False
 
     @cleared_to_cleanup.setter
-    def cleared_to_cleanup(self, value):
+    def cleared_to_cleanup(self, value: bool):
         setattr(self, '_cleared_to_cleanup', value)
-
-    @property
-    def clean_up_expired(self) -> bool:
-        if self.cleared_to_cleanup:
-            return self._clean_up_expired()
+        if value:
+            self._clean_up_expired()
 
     @classmethod
     def process_setup(cls, extra_log_attributes: Optional[dict]):
