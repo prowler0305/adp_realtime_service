@@ -225,10 +225,13 @@ class FixedHandler(MethodHandlerAbstract):
                     f"{validate_col_nt.extra_column_set} which will be truncated.", extra=self.extra_log_attributes)
                 self.database_comp.detected_results_obj.truncate_result_set()
         self.database_comp.remove_duplicate_detected_results_before_write()
-        self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
-                                             PROCESS_STAGE=inspect.currentframe().f_code.co_name))
         self.database_comp.new_last_run_utc_dt = self.database_comp.detected_results_obj.last_run_utc_datetime_obj
         self.database_comp.rows_inserted = self.database_comp.detected_results_obj.row_count
+        self.update_details_dict.update(dict(T_LAST_RUN_UTC=self.database_comp.new_last_run_utc_str,
+                                             PROCESS_DURATION=time.time() - self.process_start_time,
+                                             PROCESS_STAGE=inspect.currentframe().f_code.co_name))
+        if DynamicConfig.get_logging_detail_level() >= 4:
+            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes)
         return True
 
     def _clean_up_expired(self, **kwargs) -> bool:
