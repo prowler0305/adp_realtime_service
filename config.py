@@ -16,6 +16,7 @@ class BaseConfig:
     EXECUTION_KEY_LENGTH = int(os.environ.get("execution_key_length", "15")) if int(
         os.environ.get("execution_key_length", "15")) <= 15 else 15
     MAIL_DEFAULT_SENDER = 'ADP_Realtime_Service@noreply.com'
+    MAX_PER_PAGE_CAP = int(os.environ.get("max_per_page_cap", "5000"))
     CONFIG_FILE = os.environ.get("config_file")
     DATETIME_FORMAT = os.environ.get("datetime_format", "%Y-%m-%d %H:%M:%S")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
