@@ -102,7 +102,7 @@ class ProcessData(object):
             update_resp_nt = self.api_service.update_definition_data(
                 url=f"{realtime_service_app.config.get('CONFIG_SERVICE_URL')}/detection",
                 update_payload=update_dict)
-            if update_resp_nt.return_code:
+            if update_resp_nt.return_code and handler_interface.database_comp.detected_results_obj is not None:
                 handler_interface.cleared_to_cleanup = realtime_service_app.config.get("SECRET_KEY")
                 _ = handler_interface.clean_up_expired
             handler_interface.update_details_dict["time_aggregation"] = self.det_def.time_aggregation
