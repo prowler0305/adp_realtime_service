@@ -1,12 +1,14 @@
 from marshmallow import Schema, fields
+from marshmallow.validate import OneOf
 
+from adp_realtime_api.constants import TIME_AGG_CHOICES
 from adp_realtime_api.resources.base_schemas import CommonRequestParamsSchema
 from adp_realtime_api.app_helpers.custom_fields import ResponseJSON
 
 
 class ResultsBaseSchema(CommonRequestParamsSchema, Schema):
     detection_id = fields.Integer(required=True)
-    time_aggregation = fields.String(dump_only=True)
+    time_aggregation = fields.String(required=True, validate=OneOf(choices=TIME_AGG_CHOICES))
     start_time = fields.DateTime(required=True, load_only=True)
     end_time = fields.DateTime(required=True, load_only=True)
     detection_group = fields.Str()
