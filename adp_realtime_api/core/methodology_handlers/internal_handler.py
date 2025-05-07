@@ -14,6 +14,7 @@ from adp_realtime_api.core import ID_TIME_AGG_EXEC_FORMATTER, ID_TIME_AGG_FORMAT
 from adp_realtime_api.core.connection_def_component import ConnectionDefinitionUtility
 from adp_realtime_api.core.detection_def_component import DetectionDefinitionUtility
 from adp_realtime_api.core.methodology_handlers.handler_abstract import MethodHandlerAbstract
+from adp_realtime_api.core.results import ResultsPolars
 from adp_realtime_api.resources.errors import InternalServerError
 from adp_realtime_api.services.database import DatabaseUtility
 from adp_realtime_api.services.email import EmailServices
@@ -34,49 +35,20 @@ class InternalHandler(MethodHandlerAbstract):
                  extra_log_attributes: dict):
         super().__init__(detection_def_comp, conn_def_comp, extra_log_attributes)
         self.__process_setup()
-        self._process_duration = None
-        self._update_details_dict = dict()
-        self._process_start_time = None
         self._cleared_to_cleanup = ""
+        self._results_obj = ResultsPolars(detection=self.det_def, connection=self.conn_def, extra_log_attributes=self._extra_log_attributes)
 
     @property
     def det_def(self) -> DetectionDefinitionUtility:
         return self._det_def
 
     @property
-    def conn_def(self):
+    def conn_def(self) -> ConnectionDefinitionUtility:
         return self._conn_def
 
     @property
     def extra_log_attributes(self):
         return None if self._extra_log_attributes is None else self._extra_log_attributes
-
-    @property
-    def database_comp(self) -> Optional[DatabaseUtility]:
-        try:
-            return self._database_comp
-        except AttributeError:
-            return None
-
-    @property
-    def process_start_time(self) -> Optional[float]:
-        return self._process_start_time
-
-    @process_start_time.setter
-    def process_start_time(self, value):
-        self._process_start_time = value
-
-    @property
-    def process_duration(self) -> Optional[float]:
-        return self._process_duration
-
-    @process_duration.setter
-    def process_duration(self, value):
-        self._process_duration = value
-
-    @property
-    def update_details_dict(self) -> dict:
-        return self._update_details_dict
 
     @property
     def cleared_to_cleanup(self) -> bool:
@@ -97,50 +69,6 @@ class InternalHandler(MethodHandlerAbstract):
             if self._extra_log_attributes.get("execution_key"):
                 handler.setFormatter(logging.Formatter(ID_TIME_AGG_EXEC_FORMATTER))
 
-    def process(self, **kwargs):
-        """
-
-        :param kwargs:
-        :return:
-        """
-        process_results_tuple = namedtuple("ProcessResults", ["status", "extra"])
-        process_results = False
-        setattr(self, "_database_comp", DatabaseUtility(detection=self.det_def, connection=self.conn_def,
-                                                        extra_log_attributes=self.extra_log_attributes))
-        self.process_start_time = time.time()
-        self.update_details_dict.update(
-            dict(PIPELINE_LAST_ATTEMPT_START_TIME=dt.now(pytz.UTC).strftime(DATETIME_FORMAT)))
-        if self._retrieve_source_data():
-            if self._prep_source_for_processing():
-                if self._process_prepped_source_data():
-                    if self._prep_result_structure():
-                        process_results = self._write_to_destination()
-                        if process_results:
-                            self._clean_up_expired()
-        return process_results_tuple(process_results, None)
-
-    def _retrieve_source_data(self, **kwargs) -> bool:
-        """
-        Retrieves the needed standardized data from a source database and executes the populated methodology statement
-        for the detection_id being processed.
-
-        For `internal` SQL based methodologies this means that the returned database result set will already be close
-        if not exactly the state and structure expected for the BaselineResult table.
-
-        :param kwargs:
-        :return: True/False
-        """
-        if DynamicConfig.get_logging_detail_level() >= 2:
-            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes)
-        return_code = self.database_comp.retrieve_via_polars()
-        self.update_details_dict.update(dict(FETCHED_RECORDS=self.database_comp.results_obj.row_count,
-                                             FETCH_DURATION=time.time() - self.process_start_time,
-                                             PROCESS_DURATION=time.time() - self.process_start_time,
-                                             PROCESS_STAGE=inspect.currentframe().f_code.co_name))
-        if DynamicConfig.get_logging_detail_level() >= 4:
-            logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes)
-        return return_code
-
     def _prep_source_for_processing(self, **kwargs) -> bool:
         """
         This method is not needed for those classified as `internal` methodologies
@@ -149,7 +77,7 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes)
-        return_code = self.database_comp.retrieve_related_bl_results()
+        return_code = self._results_obj.retrieve_related_bl_results()
         self.update_details_dict.update(
             dict(
                 RELATED_BASELINE_FETCHED_RECORDS=0 if not return_code else self.database_comp.related_baseline_results_obj.row_count,
@@ -168,7 +96,7 @@ class InternalHandler(MethodHandlerAbstract):
         """
         if DynamicConfig.get_logging_detail_level() >= 2:
             logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes)
-        return_code = self.database_comp.join_rt_with_baseline()
+        return_code = self._results_obj.join_rt_with_baseline()
         self.update_details_dict.update(dict(PROCESS_DURATION=time.time() - self.process_start_time,
                                              PROCESS_STAGE=inspect.currentframe().f_code.co_name))
         if DynamicConfig.get_logging_detail_level() >= 4:
@@ -221,6 +149,16 @@ class InternalHandler(MethodHandlerAbstract):
         if DynamicConfig.get_logging_detail_level() >= 4:
             logger.info(f"Current update details: {self.update_details_dict}", extra=self.extra_log_attributes)
         return True
+
+    def _enforce_caps(self, **kwargs):
+        """
+
+        :param kwargs:
+        :return:
+        """
+        if DynamicConfig.get_logging_detail_level() >= 2:
+            logger.info(msg=f"In the {inspect.currentframe().f_code.co_name} method", extra=self.extra_log_attributes)
+        self._results_obj.enforce_limits(data_attr_name="final_baseline_data")
 
     def _clean_up_expired(self, **kwargs) -> bool:
         """

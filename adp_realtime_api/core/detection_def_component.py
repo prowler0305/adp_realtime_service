@@ -90,12 +90,28 @@ class DetectionDefinitionUtility(object):
         return self.definition_data.get(inspect.currentframe().f_code.co_name)
 
     @property
+    def realtime_parameters_lower_cap(self) -> Optional[str]:
+        return self.realtime_parameters_json.get("B_LOWER_CAP")
+
+    @property
+    def realtime_parameters_upper_cap(self) -> Optional[str]:
+        return self.realtime_parameters_json.get("B_UPPER_CAP")
+
+    @property
     def realtime_time_agg_json(self) -> Optional[dict]:
         return self.definition_data.get(inspect.currentframe().f_code.co_name)
 
     @property
     def realtime_current_time_agg_json(self) -> Optional[dict]:
         return self.definition_data.get("realtime_time_agg_json").get(self.time_aggregation)
+
+    @property
+    def realtime_current_time_agg_lower_cap(self) -> Optional[str]:
+        return self.realtime_current_time_agg_json.get("T_LOWER_CAP")
+
+    @property
+    def realtime_current_time_agg_upper_cap(self) -> Optional[str]:
+        return self.realtime_current_time_agg_json.get("T_UPPER_CAP")
 
     @property
     def realtime_current_time_agg_last_run_utc(self) -> Optional[str]:
@@ -136,6 +152,14 @@ class DetectionDefinitionUtility(object):
     @property
     def detection_parameters_json(self) -> Optional[dict]:
         return self.definition_data.get(inspect.currentframe().f_code.co_name)
+
+    @property
+    def detection_parameters_lower_cap(self) -> Optional[str]:
+        return self.detection_parameters_json.get("P_LOWER_CAP")
+
+    @property
+    def detection_parameters_upper_cap(self) -> Optional[str]:
+        return self.detection_parameters_json.get("P_UPPER_CAP")
 
     @property
     def kpi_id(self) -> Optional[int]:
