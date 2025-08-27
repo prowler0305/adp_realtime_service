@@ -60,7 +60,6 @@ class ProcessData(object):
         self.extra_log_attributes = extra_log_attributes
         self._conn_def = connection_def_comp
         self._det_def = detection_def_comp
-        self._results = None
         self.email_service = EmailServices()
         self.api_service = ApiServices()
 
